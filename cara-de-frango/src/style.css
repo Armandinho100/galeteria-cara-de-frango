@@ -59,13 +59,14 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .order-bottom{display:grid;gap:6px;margin-top:8px}
 .status-pill{justify-self:start;border-radius:20px;padding:3px 10px;font-size:13px;font-weight:800;background:#eaf0fb;color:#35588c}
 .status-pill.pronto{background:#d6eedc;color:var(--ok);animation:brilha 1.6s ease-in-out infinite}
-.order-actions{display:grid;grid-template-columns:auto auto 1fr;gap:6px}
-.order-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:0 11px;font-size:14px;font-weight:700}
-.order-actions .delete-action{color:var(--danger)}
-.order-actions .advance-action{border:0;background:var(--brand);color:#fff;font-size:15px}
-.order-actions.paying{grid-template-columns:repeat(6,1fr)}
-.order-actions.paying .advance-action{grid-column:span 2;background:var(--ok)}
-.order-actions.paying .edit-action,.order-actions.paying .delete-action{order:2;grid-column:span 3;min-height:44px;border:0;background:none}
+.order-actions{display:flex;gap:6px}
+.order-actions button{flex:1;min-height:48px;border-radius:12px;font-size:16px;font-weight:800}
+.advance-action{border:0;background:var(--brand);color:#fff}
+.pay-action{border:2px solid var(--ok);background:#fff;color:var(--ok)}
+.pay-action.main{background:var(--ok);color:#fff}
+.order-links{display:flex;justify-content:space-around}
+.order-links button{display:inline-flex;align-items:center;gap:5px;min-height:40px;border:0;background:none;padding:0 12px;font-size:14px;font-weight:700;color:var(--muted)}
+.order-links .delete-action{color:var(--danger)}
 
 /* Caixa */
 .summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
@@ -147,7 +148,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
   .modal{width:100%;max-height:94vh;max-height:94dvh;border-radius:22px 22px 0 0}
   .modal-foot .primary-btn{padding:0 18px}
 }
-@media(max-width:350px){.order-actions button{padding:0 7px;font-size:13px}.type-badge svg{display:none}}
+@media(max-width:350px){.type-badge svg{display:none}}
 
 @keyframes entra{from{opacity:0;transform:translateY(12px)}}
 @keyframes sobe{from{opacity:0;transform:translateY(60px)}}
@@ -156,3 +157,16 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 @keyframes pulsa{0%{box-shadow:0 0 0 0 #e08a2f99}100%{box-shadow:0 0 0 18px #e08a2f00}}
 @keyframes brilha{50%{box-shadow:0 0 0 4px #24713a33}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Estoque e pagamento */
+.stock-strip{display:flex;align-items:center;gap:8px;width:100%;max-width:420px;margin-bottom:8px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:left;color:var(--muted)}
+.stock-strip span{flex:1;display:flex;align-items:baseline;gap:6px;font-size:13px;font-weight:700}
+.stock-strip b{font-size:22px;color:var(--text)}
+.stock-strip .low,.stock-strip .low b{color:var(--danger)}
+.pay-total{text-align:center;font-size:36px;font-weight:800;margin-bottom:10px}
+.change{display:flex;justify-content:space-between;align-items:center;background:var(--ok-soft);color:var(--ok);border-radius:12px;padding:12px;font-size:17px;font-weight:800}
+.change strong{font-size:28px}
+.change.missing{background:#fdecea;color:var(--danger)}
+.wide{width:100%}
+.hint{margin-bottom:10px;font-size:14px;color:var(--muted)}
+.fee{margin-top:10px}
