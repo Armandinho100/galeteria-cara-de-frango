@@ -214,3 +214,26 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .certo path{animation-delay:.4s}
 @keyframes desenha{to{stroke-dashoffset:0}}
 @keyframes some{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+
+/* Área dos pedidos: estilo comanda */
+.stock-strip,.search-box{max-width:none}
+.stock-strip{background:#17171a;border:0;color:#d8d8de;padding:14px 18px;box-shadow:0 8px 20px #0002}
+.stock-strip b{color:#f7b500;font-size:28px}
+.stock-strip .low,.stock-strip .low b{color:#ff8a7a}
+.orders-panel{background:#fbeedb radial-gradient(#e6cfa8 1px,transparent 1px) 0 0/18px 18px;border-radius:22px;padding:14px}
+.order-card{border:0;border-top:6px solid #e08a2f;border-radius:18px;box-shadow:0 10px 24px #5a35101f;transition:transform .2s,box-shadow .2s}
+.order-card:hover{transform:translateY(-3px);box-shadow:0 16px 32px #5a35102b}
+.order-card.pronto{border-top-color:var(--ok)}
+.order-id{background:#17171a;color:#f7b500}
+.etapas{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:12px 0 2px;padding:0;font-size:11px;font-weight:700;text-align:center;color:var(--muted)}
+.etapas li{border-top:5px solid var(--line);border-radius:4px;padding-top:4px;transition:border-color .4s}
+.etapas li.feita{border-color:#e08a2f;color:var(--text)}
+.pronto .etapas li.feita{border-color:var(--ok)}
+.vazio{background:#fff;border:2px dashed #e0b778;border-radius:18px;padding:36px 16px}
+.vazio img{width:110px;height:110px;border-radius:50%;background:#000;object-fit:contain;box-shadow:0 10px 24px #0003;animation:flutua 3s ease-in-out infinite}
+.cofre span{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:var(--brand-soft);color:var(--brand);animation:flutua 3s ease-in-out infinite}
+@keyframes flutua{50%{transform:translateY(-8px)}}
+
+/* Botão sair no fundo claro */
+.logout{background:var(--card);color:var(--brand);box-shadow:3px 3px 8px #0000001f,-3px -3px 8px #fff;border:1px solid var(--line)}
+.logout:active{box-shadow:inset 3px 3px 7px #0000001f}
