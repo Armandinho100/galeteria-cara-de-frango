@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, COLUMNS, toOrder, Order, dateKey, range, money } from './db';
 import Valor from './Valor';
+import Compartilhar from './Compartilhar';
 
 export default function Historico({ version }: { version: number }) {
   const [date, setDate] = useState(dateKey());
@@ -30,6 +31,7 @@ export default function Historico({ version }: { version: number }) {
       Dia fechado: <b><Valor v={Number(closing.total)} /></b> · Dinheiro {money(Number(closing.dinheiro))} · Pix {money(Number(closing.pix))} · Cartão {money(Number(closing.cartao))}
       {closing.dinheiro_contado !== null && ` · Contado na gaveta ${money(Number(closing.dinheiro_contado))}`}
     </p>}
+    {closing && <Compartilhar titulo={`Fechamento de ${date.split('-').reverse().join('/')}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}
     {status && <p className="hint">{status}</p>}
     {!status && !orders.length && <p className="hint">Nenhum pedido neste dia.</p>}
     {orders.map(o => <div className="report-line" key={o.id}>

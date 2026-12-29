@@ -237,3 +237,21 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 /* Botão sair no fundo claro */
 .logout{background:var(--card);color:var(--brand);box-shadow:3px 3px 8px #0000001f,-3px -3px 8px #fff;border:1px solid var(--line)}
 .logout:active{box-shadow:inset 3px 3px 7px #0000001f}
+
+/* Relatório, ajustes e compartilhamento */
+.caixa-extra{display:grid;gap:12px;max-width:640px}
+.periodo{display:flex;justify-content:space-between;align-items:center}
+.periodo button:disabled{opacity:.3}
+.ranking{display:grid;grid-template-columns:1fr auto;gap:4px;font-weight:700}
+.ranking i{grid-column:1/-1;height:8px;border-radius:8px;background:var(--brand)}
+.compartilhar{display:flex;gap:8px}
+.compartilhar button{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;min-height:46px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:800;color:var(--text)}
+.item-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.item-row>span{flex:1 1 140px;display:grid}
+.item-row input{width:110px;flex:1 1 90px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+.item-row button{display:flex;align-items:center;gap:4px;min-height:42px;border:0;border-radius:10px;padding:0 12px;background:var(--brand-soft);color:var(--brand);font-weight:800}
+.item-row.off>span{opacity:.5}
+.mobile-nav{gap:2px}
+.mobile-nav-item{min-width:0;font-size:11px}
+#recibo{display:none}
+@media print{body>*:not(#recibo){display:none!important}#recibo{display:block;white-space:pre-wrap;font:16px/1.6 sans-serif;color:#000}}

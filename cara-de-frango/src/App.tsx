@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
-  ClipboardList, Wallet, Bike, Plus, Search, Clock3, X, AlertTriangle, Pencil, Trash2, ShoppingBag, LogOut, PiggyBank
+  ClipboardList, Wallet, Bike, Plus, Search, Clock3, X, AlertTriangle, Pencil, Trash2, ShoppingBag, LogOut, PiggyBank, BarChart3, Settings
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, COLUMNS, toOrder, Order, dateKey, range, money } from './db';
 import Login from './Login';
 import Historico from './Historico';
 import Valor from './Valor';
+import Relatorio from './Relatorio';
+import Ajustes, { Produto } from './Ajustes';
+import Compartilhar from './Compartilhar';
 
-type Page = 'Pedidos' | 'Caixa' | 'Histórico';
+type Page = 'Pedidos' | 'Caixa' | 'Histórico' | 'Relatório' | 'Ajustes';
 type OrderStatus = 'Preparando' | 'Pronto' | 'Entregue';
 const PAYMENTS = ['Dinheiro', 'Pix', 'Cartão'] as const;
 type Payment = (typeof PAYMENTS)[number];
@@ -27,14 +30,14 @@ function loadFee() {
 }
 const day = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 const hour = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-// Para mudar o cardápio ou os preços, edite esta lista.
+// O cardápio vem do banco (aba Ajustes). Esta lista só vale se ele não carregar.
 const products: Product[] = [
   { name: 'Galeto inteiro', price: 45 }, { name: 'Galeto banda', price: 25 },
   { name: 'Peixe inteiro', price: 45 }, { name: 'Peixe banda', price: 25 },
   { name: 'Toscana', price: 2 }, { name: 'Farofa', price: 4 }
 ];
 const nav: { name: Page; icon: typeof ClipboardList }[] = [
-  { name: 'Pedidos', icon: ClipboardList }, { name: 'Caixa', icon: Wallet }, { name: 'Histórico', icon: Clock3 }
+  { name: 'Pedidos', icon: ClipboardList }, { name: 'Caixa', icon: Wallet }, { name: 'Histórico', icon: Clock3 }, { name: 'Relatório', icon: BarChart3 }, { name: 'Ajustes', icon: Settings }
 ];
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -59,6 +62,7 @@ function Panel() {
   const [search, setSearch] = useState('');
   const [saveError, setSaveError] = useState('');
   const [version, setVersion] = useState(0);
+  const [menu, setMenu] = useState<Produto[]>(products.map(p => ({ nome: p.name, preco: p.price, ativo: true })));
   const [closing, setClosing] = useState<any>(null);
   const [counted, setCounted] = useState('');
   const [busy, setBusy] = useState(false);
@@ -108,6 +112,11 @@ function Panel() {
     });
     return () => { active = false; };
   }, [version, tick]);
+  useEffect(() => {
+    supabase.from('produtos').select('nome,preco,ativo').order('criado_em').order('nome').then(({ data }) => {
+      if (data?.length) setMenu(data.map(p => ({ nome: p.nome, preco: Number(p.preco), ativo: p.ativo })));
+    });
+  }, [version, tick]);
   // Grava no banco e avisa se falhar.
   const run = async (action: PromiseLike<{ error: unknown }>, message: string) => {
     setBusy(true);
@@ -122,7 +131,13 @@ function Panel() {
   const open = orders.filter(o => !o.payment || o.status !== 'Entregue');
   const paidToday = orders.filter(o => o.paidAt && day(o.paidAt) === today);
   const sum = (list: Order[]) => list.reduce((s, o) => s + o.total, 0);
-  const cartItems = products.filter(p => (cart[p.name] || 0) > 0).map(p => ({ ...p, qty: cart[p.name] }));
+  // Ao editar, o pedido mantém os preços antigos e os itens que foram ocultados depois.
+  const previous = orders.find(o => o.id === editing)?.items ?? [];
+  const available = [
+    ...menu.filter(p => p.ativo || previous.some(i => i.name === p.nome)).map(p => ({ name: p.nome, price: previous.find(i => i.name === p.nome)?.price ?? p.preco })),
+    ...previous.filter(i => !menu.some(p => p.nome === i.name)).map(i => ({ name: i.name, price: i.price }))
+  ];
+  const cartItems = available.filter(p => (cart[p.name] || 0) > 0).map(p => ({ ...p, qty: cart[p.name] }));
   const deliveryFee = type === 'Entrega' ? toNumber(fee) : 0;
   const cartTotal = cartItems.reduce((s, p) => s + p.qty * p.price, 0) + deliveryFee;
   const todayOrders = orders.filter(o => day(o.createdAt) === today);
@@ -197,7 +212,7 @@ function Panel() {
 
       <div className="content-area">
         <div className="page-heading">
-          <div><h1>{page}</h1>{page !== 'Caixa' && <p>{page === 'Pedidos' ? 'Pedidos em aberto.' : 'Consulte os dias anteriores.'}</p>}</div>
+          <div><h1>{page}</h1>{page === 'Pedidos' && <p>Pedidos em aberto.</p>}</div>
         </div>
 
         {saveError && <p className="demo-note">{saveError}</p>}
@@ -206,9 +221,11 @@ function Panel() {
 
         {page === 'Pedidos' && <section className="panel orders-panel"><div className="section-heading orders-heading"><div className="search-box"><Search size={17} /><input placeholder="Buscar pedido ou cliente" value={search} onChange={e => setSearch(e.target.value)} /></div></div><OrderList orders={filtered} onAdvance={advance} onPay={openPay} onUndo={undoPayment} onEdit={openEdit} onDelete={setDeleting} /></section>}
 
-        {page === 'Caixa' && <><div className="summary-grid"><SummaryCard icon={<Wallet />} label="Total de hoje" value={<Valor v={sum(paidToday)} />} helper={paidToday.length + ' pedido(s)'} tone="green" />{PAYMENTS.map(f => <SummaryCard key={f} icon={<Wallet />} label={f} value={<Valor v={sum(paidToday.filter(o => o.payment === f))} />} helper="Recebido hoje" tone="dark" />)}</div><section className="panel"><div className="section-heading"><div><h2>Recebimentos</h2></div></div>{!paidToday.length && <div className="empty-state cofre" role="img" aria-label="Sem recebimentos"><span><PiggyBank size={46} /></span></div>}{paidToday.map(o => <div className="report-line" key={o.id}><span>#{o.number} · {o.customer} · {hour(o.paidAt!)} · {o.payment}</span><b><Valor v={o.total} /></b><button className="text-link" onClick={() => undoPayment(o)}>Desfazer</button></div>)}</section><section className="panel close-box"><h2>Fechar o dia</h2>{closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paidToday) && ' Houve mudanças depois: atualize o fechamento.'}</p>}{open.some(o => !o.payment) && <p className="demo-note">Ainda há pedidos sem receber.</p>}<label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label><button className="primary-btn wide" disabled={busy || !paidToday.length} onClick={closeDay}>{closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button></section></>}
+        {page === 'Caixa' && <><div className="summary-grid"><SummaryCard icon={<Wallet />} label="Total de hoje" value={<Valor v={sum(paidToday)} />} helper={paidToday.length + ' pedido(s)'} tone="green" />{PAYMENTS.map(f => <SummaryCard key={f} icon={<Wallet />} label={f} value={<Valor v={sum(paidToday.filter(o => o.payment === f))} />} helper="Recebido hoje" tone="dark" />)}</div><section className="panel"><div className="section-heading"><div><h2>Recebimentos</h2></div></div>{!paidToday.length && <div className="empty-state cofre" role="img" aria-label="Sem recebimentos"><span><PiggyBank size={46} /></span></div>}{paidToday.map(o => <div className="report-line" key={o.id}><span>#{o.number} · {o.customer} · {hour(o.paidAt!)} · {o.payment}</span><b><Valor v={o.total} /></b><button className="text-link" onClick={() => undoPayment(o)}>Desfazer</button></div>)}</section><section className="panel close-box"><h2>Fechar o dia</h2>{closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paidToday) && ' Houve mudanças depois: atualize o fechamento.'}</p>}{closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}{open.some(o => !o.payment) && <p className="demo-note">Ainda há pedidos sem receber.</p>}<label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label><button className="primary-btn wide" disabled={busy || !paidToday.length} onClick={closeDay}>{closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button></section></>}
 
         {page === 'Histórico' && <Historico version={version} />}
+        {page === 'Relatório' && <Relatorio version={version} />}
+        {page === 'Ajustes' && <Ajustes produtos={menu} reload={reload} />}
       </div>
     </main>
 
@@ -220,7 +237,7 @@ function Panel() {
       {nav.map(n => <button key={n.name} className={page === n.name ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => setPage(n.name)}><n.icon size={19} /><span>{n.name}</span>{n.name === 'Pedidos' && open.length > 0 && <i>{open.length}</i>}</button>)}
     </nav>
 
-    {modal && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setModal(false); }}><div className="modal"><div className="modal-head"><div><div className="eyebrow">OPERAÇÃO</div><h2>{editing !== null ? `Editar pedido #${orders.find(o => o.id === editing)?.number}` : 'Novo pedido'}</h2></div><button className="icon-btn" onClick={() => setModal(false)} aria-label="Fechar"><X /></button></div><label>Nome do cliente<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Ex.: Maria, mesa 2..." /></label><div className="segmented" role="group" aria-label="Modalidade">{['Retirada', 'Entrega', 'Consumo local'].map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>)}</div><label>Endereço ou observações<input value={note} onChange={e => setNote(e.target.value)} placeholder="Opcional" /></label><div className="modal-label">Itens do pedido</div><div className="product-picker">{products.map(p => <div className="pick-row" key={p.name}><div><b>{p.name}</b><small>{money(p.price)}</small></div><div className="qty"><button onClick={() => setCart(c => ({ ...c, [p.name]: Math.max(0, (c[p.name] || 0) - 1) }))}>−</button><b key={cart[p.name] || 0} className="pop">{cart[p.name] || 0}</b><button onClick={() => setCart(c => ({ ...c, [p.name]: (c[p.name] || 0) + 1 }))}>+</button></div></div>)}</div>{type === 'Entrega' && <label className="fee">Taxa de entrega (R$)<input inputMode="decimal" value={fee} onChange={e => setFee(e.target.value)} placeholder="0,00" /></label>}{short.length > 0 && <p className="demo-note">Atenção: não há {short.join(' nem ').toLowerCase()} suficiente. Confira o estoque.</p>}<div className="modal-foot"><div><small>Total do pedido</small><strong><Valor v={cartTotal} /></strong></div><button className="primary-btn" disabled={busy || !cartItems.length} onClick={saveOrder}>{editing !== null ? 'Salvar alterações' : 'Registrar pedido'}</button></div><p className="notice"><AlertTriangle size={14} /> Os pedidos são salvos online. É preciso ter internet.</p></div></div>}
+    {modal && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setModal(false); }}><div className="modal"><div className="modal-head"><div><div className="eyebrow">OPERAÇÃO</div><h2>{editing !== null ? `Editar pedido #${orders.find(o => o.id === editing)?.number}` : 'Novo pedido'}</h2></div><button className="icon-btn" onClick={() => setModal(false)} aria-label="Fechar"><X /></button></div><label>Nome do cliente<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Ex.: Maria, mesa 2..." /></label><div className="segmented" role="group" aria-label="Modalidade">{['Retirada', 'Entrega', 'Consumo local'].map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>)}</div><label>Endereço ou observações<input value={note} onChange={e => setNote(e.target.value)} placeholder="Opcional" /></label><div className="modal-label">Itens do pedido</div><div className="product-picker">{available.map(p => <div className="pick-row" key={p.name}><div><b>{p.name}</b><small>{money(p.price)}</small></div><div className="qty"><button onClick={() => setCart(c => ({ ...c, [p.name]: Math.max(0, (c[p.name] || 0) - 1) }))}>−</button><b key={cart[p.name] || 0} className="pop">{cart[p.name] || 0}</b><button onClick={() => setCart(c => ({ ...c, [p.name]: (c[p.name] || 0) + 1 }))}>+</button></div></div>)}</div>{type === 'Entrega' && <label className="fee">Taxa de entrega (R$)<input inputMode="decimal" value={fee} onChange={e => setFee(e.target.value)} placeholder="0,00" /></label>}{short.length > 0 && <p className="demo-note">Atenção: não há {short.join(' nem ').toLowerCase()} suficiente. Confira o estoque.</p>}<div className="modal-foot"><div><small>Total do pedido</small><strong><Valor v={cartTotal} /></strong></div><button className="primary-btn" disabled={busy || !cartItems.length} onClick={saveOrder}>{editing !== null ? 'Salvar alterações' : 'Registrar pedido'}</button></div><p className="notice"><AlertTriangle size={14} /> Os pedidos são salvos online. É preciso ter internet.</p></div></div>}
 
     {payingOrder && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setPaying(null); }}><div className="modal"><div className="modal-head"><h2>Receber #{payingOrder.number}</h2><button className="icon-btn" onClick={() => setPaying(null)} aria-label="Fechar"><X /></button></div><p className="pay-total"><Valor v={payingOrder.total} /></p><div className="segmented" role="group" aria-label="Forma de pagamento">{PAYMENTS.map(f => <button key={f} aria-pressed={method === f} onClick={() => setMethod(f)}>{f}</button>)}</div>{method === 'Dinheiro' && <><label>Quanto o cliente deu? (opcional)<input inputMode="decimal" value={received} onChange={e => setReceived(e.target.value)} placeholder="Ex.: 100" /></label>{given > 0 && <p className={missing ? 'change missing' : 'change'}>{missing ? 'Faltam' : 'Troco'} <strong>{money(Math.abs(change))}</strong></p>}</>}<div className="modal-foot"><button className="primary-btn wide" disabled={busy || missing} onClick={confirmPayment}>Confirmar recebimento</button></div></div></div>}
 

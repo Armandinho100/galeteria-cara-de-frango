@@ -26,3 +26,14 @@ export const range = (key: string) => {
   return [start.toISOString(), end.toISOString()];
 };
 export const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+// Busca a tabela inteira em blocos, pois o Supabase limita cada resposta.
+export async function fetchAll(query: () => any) {
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await query().range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
