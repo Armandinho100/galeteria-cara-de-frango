@@ -8,6 +8,7 @@ import { supabase, COLUMNS, toOrder, Order, dateKey, range, money } from './db';
 import Login from './Login';
 import Historico from './Historico';
 import Valor from './Valor';
+import Caixa from './Caixa';
 import { IconePedidos, IconeCaixa, IconeHistorico, IconeRelatorio, IconeAjustes } from './Icones';
 import Relatorio from './Relatorio';
 import Ajustes, { Produto } from './Ajustes';
@@ -237,7 +238,7 @@ function Panel() {
 
         {page === 'Pedidos' && <section className="panel orders-panel"><div className="section-heading orders-heading"><div className="search-box"><Search size={17} /><input placeholder="Buscar pedido ou cliente" value={search} onChange={e => setSearch(e.target.value)} /></div></div><OrderList orders={filtered} onAdvance={advance} onPay={openPay} onUndo={undoPayment} onEdit={openEdit} onDelete={setDeleting} /></section>}
 
-        {owner && page === 'Caixa' && <><div className="summary-grid"><SummaryCard icon={<Wallet />} label="Total de hoje" value={<Valor v={sum(paidToday)} />} helper={paidToday.length + ' pedido(s)'} tone="green" />{PAYMENTS.map(f => <SummaryCard key={f} icon={<Wallet />} label={f} value={<Valor v={sum(paidToday.filter(o => o.payment === f))} />} helper="Recebido hoje" tone="dark" />)}</div><section className="panel"><div className="section-heading"><div><h2>Recebimentos</h2></div></div>{!paidToday.length && <div className="empty-state cofre" role="img" aria-label="Sem recebimentos"><span><PiggyBank size={46} /></span></div>}{paidToday.map(o => <div className="report-line" key={o.id}><span>#{o.number} · {o.customer} · {hour(o.paidAt!)} · {o.payment}{o.seller && ` · Venda: ${o.seller}`}{o.cashier && ` · Recebeu: ${o.cashier}`}</span><b><Valor v={o.total} /></b><button className="text-link" onClick={() => undoPayment(o)}>Desfazer</button></div>)}</section><section className="panel close-box"><h2>Fechar o dia</h2>{closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paidToday) && ' Houve mudanças depois: atualize o fechamento.'}</p>}{closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}{open.some(o => !o.payment) && <p className="demo-note">Ainda há pedidos sem receber.</p>}<label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label><button className="primary-btn wide" disabled={busy || !paidToday.length} onClick={closeDay}>{closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button></section></>}
+        {owner && page === 'Caixa' && <Caixa paid={paidToday} pending={open.some(o => !o.payment)} closing={closing} today={today} counted={counted} setCounted={setCounted} busy={busy} closeDay={closeDay} undo={undoPayment} />}
 
         {owner && page === 'Histórico' && <Historico version={version} />}
         {owner && page === 'Relatório' && <Relatorio version={version} />}
@@ -249,7 +250,8 @@ function Panel() {
     {done > 0 && <div className="certo" key={done} aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" pathLength="1" /><path d="M15 27l7.5 7.5L38 19" pathLength="1" /></svg></div>}
     {toast && <div className="toast" role="status" key={toast.key}>✓ {toast.text}</div>}
 
-    <nav className="mobile-nav">
+    <nav className="mobile-nav" style={{ '--n': menuNav.length, '--i': menuNav.findIndex(n => n.name === page) } as React.CSSProperties}>
+      <span className="deslize" aria-hidden="true" />
       {menuNav.map(n => <button key={n.name} className={page === n.name ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => setPage(n.name)}><n.icon size={24} /><span>{n.name}</span>{n.name === 'Pedidos' && open.length > 0 && <i>{open.length}</i>}</button>)}
     </nav>
 
