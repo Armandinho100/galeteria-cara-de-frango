@@ -8,6 +8,7 @@ import { supabase, COLUMNS, toOrder, Order, dateKey, range, money } from './db';
 import Login from './Login';
 import Historico from './Historico';
 import Valor from './Valor';
+import { IconePedidos, IconeCaixa, IconeHistorico, IconeRelatorio, IconeAjustes } from './Icones';
 import Relatorio from './Relatorio';
 import Ajustes, { Produto } from './Ajustes';
 import Compartilhar from './Compartilhar';
@@ -37,8 +38,8 @@ const products: Product[] = [
   { name: 'Peixe inteiro', price: 45 }, { name: 'Peixe banda', price: 25 },
   { name: 'Toscana', price: 2 }, { name: 'Farofa', price: 4 }
 ];
-const nav: { name: Page; icon: typeof ClipboardList }[] = [
-  { name: 'Pedidos', icon: ClipboardList }, { name: 'Caixa', icon: Wallet }, { name: 'Histórico', icon: Clock3 }, { name: 'Relatório', icon: BarChart3 }, { name: 'Ajustes', icon: Settings }
+const nav: { name: Page; icon: React.ElementType }[] = [
+  { name: 'Pedidos', icon: IconePedidos }, { name: 'Caixa', icon: IconeCaixa }, { name: 'Histórico', icon: IconeHistorico }, { name: 'Relatório', icon: IconeRelatorio }, { name: 'Ajustes', icon: IconeAjustes }
 ];
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -249,7 +250,7 @@ function Panel() {
     {toast && <div className="toast" role="status" key={toast.key}>✓ {toast.text}</div>}
 
     <nav className="mobile-nav">
-      {menuNav.map(n => <button key={n.name} className={page === n.name ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => setPage(n.name)}><n.icon size={19} /><span>{n.name}</span>{n.name === 'Pedidos' && open.length > 0 && <i>{open.length}</i>}</button>)}
+      {menuNav.map(n => <button key={n.name} className={page === n.name ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => setPage(n.name)}><n.icon size={24} /><span>{n.name}</span>{n.name === 'Pedidos' && open.length > 0 && <i>{open.length}</i>}</button>)}
     </nav>
 
     {modal && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setModal(false); }}><div className="modal"><div className="modal-head"><div><div className="eyebrow">OPERAÇÃO</div><h2>{editing !== null ? `Editar pedido #${orders.find(o => o.id === editing)?.number}` : 'Novo pedido'}</h2></div><button className="icon-btn" onClick={() => setModal(false)} aria-label="Fechar"><X /></button></div><label>Nome do cliente<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Ex.: Maria, mesa 2..." /></label><div className="segmented" role="group" aria-label="Modalidade">{['Retirada', 'Entrega', 'Consumo local'].map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>)}</div><label>WhatsApp do cliente (opcional)<input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(98) 90000-0000" /></label><label>Endereço ou observações<input value={note} onChange={e => setNote(e.target.value)} placeholder="Opcional" /></label><div className="modal-label">Itens do pedido</div><div className="product-picker">{available.map(p => <div className="pick-row" key={p.name}><div><b>{p.name}</b><small>{money(p.price)}</small></div><div className="qty"><button onClick={() => setCart(c => ({ ...c, [p.name]: Math.max(0, (c[p.name] || 0) - 1) }))}>−</button><b key={cart[p.name] || 0} className="pop">{cart[p.name] || 0}</b><button onClick={() => setCart(c => ({ ...c, [p.name]: (c[p.name] || 0) + 1 }))}>+</button></div></div>)}</div>{type === 'Entrega' && <label className="fee">Taxa de entrega (R$)<input inputMode="decimal" value={fee} onChange={e => setFee(e.target.value)} placeholder="0,00" /></label>}{short.length > 0 && <p className="demo-note">Atenção: não há {short.join(' nem ').toLowerCase()} suficiente. Confira o estoque.</p>}<div className="modal-foot"><div><small>Total do pedido</small><strong><Valor v={cartTotal} /></strong></div><button className="primary-btn" disabled={busy || !cartItems.length} onClick={saveOrder}>{editing !== null ? 'Salvar alterações' : 'Registrar pedido'}</button></div><p className="notice"><AlertTriangle size={14} /> Os pedidos são salvos online. É preciso ter internet.</p></div></div>}
@@ -262,7 +263,7 @@ function Panel() {
   </div>;
 }
 
-function NavButton({ item, active, count, onClick }: { item: { name: Page; icon: typeof ClipboardList }; active: boolean; count?: number; onClick: () => void }) {
+function NavButton({ item, active, count, onClick }: { item: { name: Page; icon: React.ElementType }; active: boolean; count?: number; onClick: () => void }) {
   const Icon = item.icon;
   return <button className={active ? 'side-nav active' : 'side-nav'} onClick={onClick}><Icon size={18} /><span>{item.name}</span>{count !== undefined && count > 0 && <b>{count}</b>}</button>;
 }

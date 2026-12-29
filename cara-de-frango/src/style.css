@@ -284,3 +284,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .novo{display:grid;gap:8px;border:2px dashed #e0b778;border-radius:18px;padding:12px}
 .novo input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
 .segmented button.escolhido{background:#17171a;color:#f7b500}
+
+/* Menu com as cores da logo */
+@media (max-width:700px){
+.mobile-nav{background:#0d0d0f;border-top:3px solid #f7b500;border-radius:20px 20px 0 0;box-shadow:0 -8px 24px #0003}
+.mobile-nav-item{color:#a9a9b1;transition:color .2s,background .2s}
+.mobile-nav-item.active{background:#f7b500;color:#111}
+.mobile-nav-item i{background:#e01b12}
+}
+.side-nav.active{background:#111;color:#f7b500}
