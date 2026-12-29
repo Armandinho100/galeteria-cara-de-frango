@@ -23,7 +23,7 @@ export function imprimirComanda(o: Order) {
     'GALETERIA CARA DE FRANGO', `PEDIDO #${o.number}`, new Date(o.createdAt).toLocaleString('pt-BR'),
     `${o.customer} - ${o.type}`, o.phone, '--------------------------',
     ...o.items.map(i => `${i.qty}x ${i.name}`), '--------------------------',
-    o.note && `Obs.: ${o.note}`, `Total: ${money(o.total)}`
+    o.note && `Obs.: ${o.note}`, o.seller && `Atendente: ${o.seller}`, `Total: ${money(o.total)}`
   ].filter(Boolean).join('\n');
   document.body.appendChild(el);
   window.print();

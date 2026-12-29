@@ -36,7 +36,7 @@ export default function Historico({ version }: { version: number }) {
     {!status && !orders.length && <p className="hint">Nenhum pedido neste dia.</p>}
     {orders.map(o => <div className="report-line" key={o.id}>
       <span>#{o.number} · {o.customer} · {o.type}</span><b><Valor v={o.total} /></b>
-      <small>{o.items.map(i => `${i.qty}× ${i.name}`).join(', ')} · {o.status} · {o.payment ?? 'A receber'}</small>
+      <small>{o.items.map(i => `${i.qty}× ${i.name}`).join(', ')} · {o.status} · {o.payment ?? 'A receber'}{o.seller && ` · Venda: ${o.seller}`}{o.cashier && ` · Recebeu: ${o.cashier}`}</small>
     </div>)}
   </section>;
 }

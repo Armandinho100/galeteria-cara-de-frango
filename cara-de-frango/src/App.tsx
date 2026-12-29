@@ -61,7 +61,11 @@ function Panel() {
   const [note, setNote] = useState('');
   const [phone, setPhone] = useState('');
   const [owner, setOwner] = useState(false);
+  const [admin, setAdmin] = useState(false);
   const known = useRef<Set<string> | null>(null);
+  // Um id por formulário: tocar ou tentar de novo regrava o mesmo pedido, sem duplicar.
+  const draft = useRef('');
+  const saving = useRef(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -110,7 +114,7 @@ function Panel() {
       if (!active) return;
       if (e.error || p.error || a.error || f.error) return setSaveError('Sem conexão com o banco. Confira a internet.');
       setSaveError(e.data ? '' : 'Este login não está liberado para a loja.');
-      setOwner(!!e.data?.dono);
+      setOwner(!!e.data?.dono); setAdmin(!!e.data?.admin);
       // Toca quando aparece um pedido feito em outro aparelho.
       if (known.current && p.data.some(o => !known.current!.has(o.id) && o.status === 'Preparando')) { beep(); navigator.vibrate?.(200); }
       known.current = new Set([...(known.current ?? []), ...p.data.map(o => o.id as string)]);
@@ -159,7 +163,7 @@ function Panel() {
     const rest = left(k, todayOrders.filter(o => o.id !== editing));
     return rest !== undefined && units(cartItems, k) > 0 && units(cartItems, k) > rest;
   });
-  const menuNav = nav.filter(n => owner || (n.name !== 'Relatório' && n.name !== 'Ajustes'));
+  const menuNav = nav.filter(n => owner || n.name === 'Pedidos');
   const filtered = open.filter(o => (o.customer + ' ' + o.number + ' ' + o.type).toLowerCase().includes(search.toLowerCase()));
   const update = (id: string, data: Record<string, unknown>, message: string) => run(supabase.from('pedidos').update(data).eq('id', id), message);
 
@@ -193,16 +197,17 @@ function Panel() {
   };
   const openStock = () => setStockForm({ Galeto: String(baked('Galeto') ?? ''), Peixe: String(baked('Peixe') ?? '') });
 
-  const openNew = () => { setEditing(null); setCustomer(''); setType('Retirada'); setNote(''); setPhone(''); setCart({}); setFee(loadFee()); setModal(true); };
+  const openNew = () => { draft.current = crypto.randomUUID(); setEditing(null); setCustomer(''); setType('Retirada'); setNote(''); setPhone(''); setCart({}); setFee(loadFee()); setModal(true); };
   const openEdit = (order: Order) => {
     setEditing(order.id); setCustomer(order.customer); setType(order.type); setNote(order.note); setPhone(order.phone); setFee(order.fee ? String(order.fee) : loadFee());
     setCart(Object.fromEntries(order.items.map(item => [item.name, item.qty]))); setModal(true);
   };
-  const newId = () => { const id = crypto.randomUUID(); known.current?.add(id); return id; };
   const saveOrder = async () => {
-    if (!cartItems.length || busy) return;
+    if (!cartItems.length || saving.current) return;
+    saving.current = true;
     const data = { cliente: customer.trim() || 'Cliente balcão', modalidade: type, observacao: note.trim(), telefone: phone.trim(), taxa: deliveryFee, itens: cartItems.map(p => ({ name: p.name, qty: p.qty, price: p.price })), total: cartTotal };
-    const ok = editing !== null ? await update(editing, data, 'Pedido atualizado') : await run(supabase.from('pedidos').insert({ ...data, id: newId() }), 'Pedido registrado!');
+    const ok = editing !== null ? await update(editing, data, 'Pedido atualizado') : (known.current?.add(draft.current), await run(supabase.from('pedidos').upsert({ ...data, id: draft.current }), 'Pedido registrado!'));
+    saving.current = false;
     if (check(ok)) { setModal(false); setEditing(null); setPage('Pedidos'); }
   };
   const confirmDelete = () => { if (deleting !== null) run(supabase.from('pedidos').delete().eq('id', deleting), 'Pedido excluído'); setDeleting(null); };
@@ -231,11 +236,11 @@ function Panel() {
 
         {page === 'Pedidos' && <section className="panel orders-panel"><div className="section-heading orders-heading"><div className="search-box"><Search size={17} /><input placeholder="Buscar pedido ou cliente" value={search} onChange={e => setSearch(e.target.value)} /></div></div><OrderList orders={filtered} onAdvance={advance} onPay={openPay} onUndo={undoPayment} onEdit={openEdit} onDelete={setDeleting} /></section>}
 
-        {page === 'Caixa' && <><div className="summary-grid"><SummaryCard icon={<Wallet />} label="Total de hoje" value={<Valor v={sum(paidToday)} />} helper={paidToday.length + ' pedido(s)'} tone="green" />{PAYMENTS.map(f => <SummaryCard key={f} icon={<Wallet />} label={f} value={<Valor v={sum(paidToday.filter(o => o.payment === f))} />} helper="Recebido hoje" tone="dark" />)}</div><section className="panel"><div className="section-heading"><div><h2>Recebimentos</h2></div></div>{!paidToday.length && <div className="empty-state cofre" role="img" aria-label="Sem recebimentos"><span><PiggyBank size={46} /></span></div>}{paidToday.map(o => <div className="report-line" key={o.id}><span>#{o.number} · {o.customer} · {hour(o.paidAt!)} · {o.payment}</span><b><Valor v={o.total} /></b><button className="text-link" onClick={() => undoPayment(o)}>Desfazer</button></div>)}</section><section className="panel close-box"><h2>Fechar o dia</h2>{closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paidToday) && ' Houve mudanças depois: atualize o fechamento.'}</p>}{closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}{open.some(o => !o.payment) && <p className="demo-note">Ainda há pedidos sem receber.</p>}<label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label><button className="primary-btn wide" disabled={busy || !paidToday.length} onClick={closeDay}>{closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button></section></>}
+        {owner && page === 'Caixa' && <><div className="summary-grid"><SummaryCard icon={<Wallet />} label="Total de hoje" value={<Valor v={sum(paidToday)} />} helper={paidToday.length + ' pedido(s)'} tone="green" />{PAYMENTS.map(f => <SummaryCard key={f} icon={<Wallet />} label={f} value={<Valor v={sum(paidToday.filter(o => o.payment === f))} />} helper="Recebido hoje" tone="dark" />)}</div><section className="panel"><div className="section-heading"><div><h2>Recebimentos</h2></div></div>{!paidToday.length && <div className="empty-state cofre" role="img" aria-label="Sem recebimentos"><span><PiggyBank size={46} /></span></div>}{paidToday.map(o => <div className="report-line" key={o.id}><span>#{o.number} · {o.customer} · {hour(o.paidAt!)} · {o.payment}{o.seller && ` · Venda: ${o.seller}`}{o.cashier && ` · Recebeu: ${o.cashier}`}</span><b><Valor v={o.total} /></b><button className="text-link" onClick={() => undoPayment(o)}>Desfazer</button></div>)}</section><section className="panel close-box"><h2>Fechar o dia</h2>{closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paidToday) && ' Houve mudanças depois: atualize o fechamento.'}</p>}{closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}{open.some(o => !o.payment) && <p className="demo-note">Ainda há pedidos sem receber.</p>}<label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label><button className="primary-btn wide" disabled={busy || !paidToday.length} onClick={closeDay}>{closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button></section></>}
 
-        {page === 'Histórico' && <Historico version={version} />}
+        {owner && page === 'Histórico' && <Historico version={version} />}
         {owner && page === 'Relatório' && <Relatorio version={version} />}
-        {owner && page === 'Ajustes' && <Ajustes produtos={menu} reload={reload} />}
+        {owner && page === 'Ajustes' && <Ajustes produtos={menu} reload={reload} admin={admin} />}
       </div>
     </main>
 
@@ -264,5 +269,5 @@ function NavButton({ item, active, count, onClick }: { item: { name: Page; icon:
 function SummaryCard({ icon, label, value, helper, tone }: { icon: React.ReactNode; label: string; value: React.ReactNode; helper: string; tone: string }) { return <div className="summary-card"><div className={'summary-icon ' + tone}>{icon}</div><div className="summary-copy"><span>{label}</span><strong>{value}</strong><small>{helper}</small></div></div>; }
 function OrderList({ orders, onAdvance, onPay, onUndo, onEdit, onDelete }: { orders: Order[]; onAdvance: (id: string, status: OrderStatus) => void; onPay: (id: string) => void; onUndo: (order: Order) => void; onEdit: (order: Order) => void; onDelete: (id: string) => void }) {
   if (!orders.length) return <div className="empty-state vazio"><img src="/logo-cara-de-frango.webp" alt="" /><b>Nenhum pedido em aberto</b><span>Toque no botão + para registrar.</span></div>;
-  return <div className="orders-list">{orders.map(o => <article className={'order-card ' + o.status.toLowerCase()} key={o.id}><div className="order-main"><div className="order-id">#{o.number}</div><div className="order-details"><div className="order-customer-line"><b>{o.customer}</b><span className={'type-badge ' + (o.type === 'Entrega' ? 'delivery' : o.type === 'Retirada' ? 'pickup' : 'local')}>{o.type === 'Entrega' ? <Bike size={12} /> : <ShoppingBag size={12} />}{o.type}</span></div><span className="order-meta"><Clock3 size={14} /> {day(o.createdAt) === day(new Date().toISOString()) ? 'Hoje' : day(o.createdAt)}, {hour(o.createdAt)}</span></div></div><div className="extras"><button onClick={() => imprimirComanda(o)}>Imprimir comanda</button>{o.status === 'Pronto' && o.phone && <button className="zap" onClick={() => avisarPronto(o)}>Avisar no WhatsApp</button>}</div><ol className="etapas">{(['Preparando', 'Pronto', 'Entregue'] as const).map((e, n) => <li key={e} className={n <= ['Preparando', 'Pronto', 'Entregue'].indexOf(o.status) ? 'feita' : ''}>{e}</li>)}</ol><ul className="order-items">{o.items.map(i => <li key={i.name}><b>{i.qty}×</b> {i.name}</li>)}</ul>{o.note && <p className="order-note">{o.note}</p>}{!!o.fee && <p className="order-meta">Inclui taxa de entrega de {money(o.fee)}</p>}<div className="order-total"><span>Total</span><strong><Valor v={o.total} /></strong></div><div className="order-bottom"><span className={'status-pill ' + o.status.toLowerCase()}>{o.status}{o.payment ? ` · Pago (${o.payment})` : ' · A receber'}</span><div className="order-actions">{o.status === 'Preparando' && <button className="advance-action" onClick={() => onAdvance(o.id, 'Pronto')}>Marcar pronto</button>}{o.status === 'Pronto' && o.payment && <button className="advance-action" onClick={() => onAdvance(o.id, 'Entregue')}>Entregar</button>}{!o.payment && <button className={o.status === 'Preparando' ? 'pay-action' : 'pay-action main'} onClick={() => onPay(o.id)}>Receber</button>}</div><div className="order-links">{o.payment ? <button onClick={() => onUndo(o)}>Desfazer recebimento</button> : <><button onClick={() => onEdit(o)}><Pencil size={14} />Editar</button><button className="delete-action" onClick={() => onDelete(o.id)}><Trash2 size={14} />Excluir</button></>}</div></div></article>)}</div>;
+  return <div className="orders-list">{orders.map(o => <article className={'order-card ' + o.status.toLowerCase()} key={o.id}><div className="order-main"><div className="order-id">#{o.number}</div><div className="order-details"><div className="order-customer-line"><b>{o.customer}</b><span className={'type-badge ' + (o.type === 'Entrega' ? 'delivery' : o.type === 'Retirada' ? 'pickup' : 'local')}>{o.type === 'Entrega' ? <Bike size={12} /> : <ShoppingBag size={12} />}{o.type}</span></div><span className="order-meta"><Clock3 size={14} /> {day(o.createdAt) === day(new Date().toISOString()) ? 'Hoje' : day(o.createdAt)}, {hour(o.createdAt)}</span></div></div><div className="extras"><button onClick={() => imprimirComanda(o)}>Imprimir comanda</button>{o.status === 'Pronto' && o.phone && <button className="zap" onClick={() => avisarPronto(o)}>Avisar no WhatsApp</button>}</div>{o.seller && <p className="autor">Vendido por <b>{o.seller}</b></p>}<ol className="etapas">{(['Preparando', 'Pronto', 'Entregue'] as const).map((e, n) => <li key={e} className={n <= ['Preparando', 'Pronto', 'Entregue'].indexOf(o.status) ? 'feita' : ''}>{e}</li>)}</ol><ul className="order-items">{o.items.map(i => <li key={i.name}><b>{i.qty}×</b> {i.name}</li>)}</ul>{o.note && <p className="order-note">{o.note}</p>}{!!o.fee && <p className="order-meta">Inclui taxa de entrega de {money(o.fee)}</p>}<div className="order-total"><span>Total</span><strong><Valor v={o.total} /></strong></div><div className="order-bottom"><span className={'status-pill ' + o.status.toLowerCase()}>{o.status}{o.payment ? ` · Pago (${o.payment})` : ' · A receber'}</span><div className="order-actions">{o.status === 'Preparando' && <button className="advance-action" onClick={() => onAdvance(o.id, 'Pronto')}>Marcar pronto</button>}{o.status === 'Pronto' && o.payment && <button className="advance-action" onClick={() => onAdvance(o.id, 'Entregue')}>Entregar</button>}{!o.payment && <button className={o.status === 'Preparando' ? 'pay-action' : 'pay-action main'} onClick={() => onPay(o.id)}>Receber</button>}</div><div className="order-links">{o.payment ? <button onClick={() => onUndo(o)}>Desfazer recebimento</button> : <><button onClick={() => onEdit(o)}><Pencil size={14} />Editar</button><button className="delete-action" onClick={() => onDelete(o.id)}><Trash2 size={14} />Excluir</button></>}</div></div></article>)}</div>;
 }

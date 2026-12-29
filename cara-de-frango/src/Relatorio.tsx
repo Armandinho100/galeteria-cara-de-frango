@@ -48,6 +48,8 @@ export default function Relatorio({ version }: { version: number }) {
     {status ? <p>{status}</p> : <>
       <p className="pay-total"><Valor v={r.total} /></p>
       <p>{r.pedidos} pedido(s) pago(s) · Dinheiro <Valor v={r.dinheiro} /> · Pix <Valor v={r.pix} /> · Cartão <Valor v={r.cartao} /></p>
+      <h2>Vendas por pessoa</h2>
+      {[...new Set(orders.map(o => o.seller))].map(n => <div className="report-line" key={n}><span>{n || 'Sem registro'} · {orders.filter(o => o.seller === n).length} pedido(s)</span><b><Valor v={sum(orders.filter(o => o.seller === n))} /></b></div>)}
       <h2>Mais vendidos</h2>
       {!itens.length && <p>Nada vendido neste período.</p>}
       {itens.map(i => <div className="ranking" key={i.name}><span>{i.name}</span><b>{i.qty}</b><i style={{ width: `${(i.qty / itens[0].qty) * 100}%` }} /></div>)}
