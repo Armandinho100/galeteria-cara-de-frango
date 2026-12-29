@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { beep, imprimirComanda, avisarPronto } from './extras';
 import {
   ClipboardList, Wallet, Bike, Plus, Search, Clock3, X, AlertTriangle, Pencil, Trash2, ShoppingBag, LogOut, PiggyBank, BarChart3, Settings
 } from 'lucide-react';
@@ -58,6 +59,9 @@ function Panel() {
   const [customer, setCustomer] = useState('');
   const [type, setType] = useState('Retirada');
   const [note, setNote] = useState('');
+  const [phone, setPhone] = useState('');
+  const [owner, setOwner] = useState(false);
+  const known = useRef<Set<string> | null>(null);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -98,7 +102,7 @@ function Panel() {
     let active = true;
     const key = dateKey(), [start] = range(key);
     Promise.all([
-      supabase.from('equipe').select('user_id').maybeSingle(),
+      supabase.from('equipe').select('*').maybeSingle(),
       supabase.from('pedidos').select(COLUMNS).or(`pagamento.is.null,status.neq.Entregue,criado_em.gte.${start},pago_em.gte.${start}`).order('numero'),
       supabase.from('assados').select('*').eq('dia', key).maybeSingle(),
       supabase.from('fechamentos').select('*').eq('dia', key).maybeSingle()
@@ -106,6 +110,10 @@ function Panel() {
       if (!active) return;
       if (e.error || p.error || a.error || f.error) return setSaveError('Sem conexão com o banco. Confira a internet.');
       setSaveError(e.data ? '' : 'Este login não está liberado para a loja.');
+      setOwner(!!e.data?.dono);
+      // Toca quando aparece um pedido feito em outro aparelho.
+      if (known.current && p.data.some(o => !known.current!.has(o.id) && o.status === 'Preparando')) { beep(); navigator.vibrate?.(200); }
+      known.current = new Set([...(known.current ?? []), ...p.data.map(o => o.id as string)]);
       setOrders(p.data.map(toOrder));
       setStock({ Galeto: a.data?.galeto == null ? undefined : Number(a.data.galeto), Peixe: a.data?.peixe == null ? undefined : Number(a.data.peixe) });
       setClosing(f.data);
@@ -151,6 +159,7 @@ function Panel() {
     const rest = left(k, todayOrders.filter(o => o.id !== editing));
     return rest !== undefined && units(cartItems, k) > 0 && units(cartItems, k) > rest;
   });
+  const menuNav = nav.filter(n => owner || (n.name !== 'Relatório' && n.name !== 'Ajustes'));
   const filtered = open.filter(o => (o.customer + ' ' + o.number + ' ' + o.type).toLowerCase().includes(search.toLowerCase()));
   const update = (id: string, data: Record<string, unknown>, message: string) => run(supabase.from('pedidos').update(data).eq('id', id), message);
 
@@ -184,15 +193,16 @@ function Panel() {
   };
   const openStock = () => setStockForm({ Galeto: String(baked('Galeto') ?? ''), Peixe: String(baked('Peixe') ?? '') });
 
-  const openNew = () => { setEditing(null); setCustomer(''); setType('Retirada'); setNote(''); setCart({}); setFee(loadFee()); setModal(true); };
+  const openNew = () => { setEditing(null); setCustomer(''); setType('Retirada'); setNote(''); setPhone(''); setCart({}); setFee(loadFee()); setModal(true); };
   const openEdit = (order: Order) => {
-    setEditing(order.id); setCustomer(order.customer); setType(order.type); setNote(order.note); setFee(order.fee ? String(order.fee) : loadFee());
+    setEditing(order.id); setCustomer(order.customer); setType(order.type); setNote(order.note); setPhone(order.phone); setFee(order.fee ? String(order.fee) : loadFee());
     setCart(Object.fromEntries(order.items.map(item => [item.name, item.qty]))); setModal(true);
   };
+  const newId = () => { const id = crypto.randomUUID(); known.current?.add(id); return id; };
   const saveOrder = async () => {
     if (!cartItems.length || busy) return;
-    const data = { cliente: customer.trim() || 'Cliente balcão', modalidade: type, observacao: note.trim(), taxa: deliveryFee, itens: cartItems.map(p => ({ name: p.name, qty: p.qty, price: p.price })), total: cartTotal };
-    const ok = editing !== null ? await update(editing, data, 'Pedido atualizado') : await run(supabase.from('pedidos').insert(data), 'Pedido registrado!');
+    const data = { cliente: customer.trim() || 'Cliente balcão', modalidade: type, observacao: note.trim(), telefone: phone.trim(), taxa: deliveryFee, itens: cartItems.map(p => ({ name: p.name, qty: p.qty, price: p.price })), total: cartTotal };
+    const ok = editing !== null ? await update(editing, data, 'Pedido atualizado') : await run(supabase.from('pedidos').insert({ ...data, id: newId() }), 'Pedido registrado!');
     if (check(ok)) { setModal(false); setEditing(null); setPage('Pedidos'); }
   };
   const confirmDelete = () => { if (deleting !== null) run(supabase.from('pedidos').delete().eq('id', deleting), 'Pedido excluído'); setDeleting(null); };
@@ -200,7 +210,7 @@ function Panel() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><img src="/logo-cara-de-frango.webp" alt="Logo Cara de Frango" /><div><strong>Cara de Frango</strong><small>GESTÃO DA LOJA</small></div></div>
-      <nav>{nav.map(n => <NavButton key={n.name} item={n} active={page === n.name} count={n.name === 'Pedidos' ? open.length : undefined} onClick={() => setPage(n.name)} />)}</nav>
+      <nav>{menuNav.map(n => <NavButton key={n.name} item={n} active={page === n.name} count={n.name === 'Pedidos' ? open.length : undefined} onClick={() => setPage(n.name)} />)}</nav>
     </aside>
 
     <main className="main-area">
@@ -224,8 +234,8 @@ function Panel() {
         {page === 'Caixa' && <><div className="summary-grid"><SummaryCard icon={<Wallet />} label="Total de hoje" value={<Valor v={sum(paidToday)} />} helper={paidToday.length + ' pedido(s)'} tone="green" />{PAYMENTS.map(f => <SummaryCard key={f} icon={<Wallet />} label={f} value={<Valor v={sum(paidToday.filter(o => o.payment === f))} />} helper="Recebido hoje" tone="dark" />)}</div><section className="panel"><div className="section-heading"><div><h2>Recebimentos</h2></div></div>{!paidToday.length && <div className="empty-state cofre" role="img" aria-label="Sem recebimentos"><span><PiggyBank size={46} /></span></div>}{paidToday.map(o => <div className="report-line" key={o.id}><span>#{o.number} · {o.customer} · {hour(o.paidAt!)} · {o.payment}</span><b><Valor v={o.total} /></b><button className="text-link" onClick={() => undoPayment(o)}>Desfazer</button></div>)}</section><section className="panel close-box"><h2>Fechar o dia</h2>{closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paidToday) && ' Houve mudanças depois: atualize o fechamento.'}</p>}{closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}{open.some(o => !o.payment) && <p className="demo-note">Ainda há pedidos sem receber.</p>}<label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label><button className="primary-btn wide" disabled={busy || !paidToday.length} onClick={closeDay}>{closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button></section></>}
 
         {page === 'Histórico' && <Historico version={version} />}
-        {page === 'Relatório' && <Relatorio version={version} />}
-        {page === 'Ajustes' && <Ajustes produtos={menu} reload={reload} />}
+        {owner && page === 'Relatório' && <Relatorio version={version} />}
+        {owner && page === 'Ajustes' && <Ajustes produtos={menu} reload={reload} />}
       </div>
     </main>
 
@@ -234,10 +244,10 @@ function Panel() {
     {toast && <div className="toast" role="status" key={toast.key}>✓ {toast.text}</div>}
 
     <nav className="mobile-nav">
-      {nav.map(n => <button key={n.name} className={page === n.name ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => setPage(n.name)}><n.icon size={19} /><span>{n.name}</span>{n.name === 'Pedidos' && open.length > 0 && <i>{open.length}</i>}</button>)}
+      {menuNav.map(n => <button key={n.name} className={page === n.name ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => setPage(n.name)}><n.icon size={19} /><span>{n.name}</span>{n.name === 'Pedidos' && open.length > 0 && <i>{open.length}</i>}</button>)}
     </nav>
 
-    {modal && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setModal(false); }}><div className="modal"><div className="modal-head"><div><div className="eyebrow">OPERAÇÃO</div><h2>{editing !== null ? `Editar pedido #${orders.find(o => o.id === editing)?.number}` : 'Novo pedido'}</h2></div><button className="icon-btn" onClick={() => setModal(false)} aria-label="Fechar"><X /></button></div><label>Nome do cliente<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Ex.: Maria, mesa 2..." /></label><div className="segmented" role="group" aria-label="Modalidade">{['Retirada', 'Entrega', 'Consumo local'].map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>)}</div><label>Endereço ou observações<input value={note} onChange={e => setNote(e.target.value)} placeholder="Opcional" /></label><div className="modal-label">Itens do pedido</div><div className="product-picker">{available.map(p => <div className="pick-row" key={p.name}><div><b>{p.name}</b><small>{money(p.price)}</small></div><div className="qty"><button onClick={() => setCart(c => ({ ...c, [p.name]: Math.max(0, (c[p.name] || 0) - 1) }))}>−</button><b key={cart[p.name] || 0} className="pop">{cart[p.name] || 0}</b><button onClick={() => setCart(c => ({ ...c, [p.name]: (c[p.name] || 0) + 1 }))}>+</button></div></div>)}</div>{type === 'Entrega' && <label className="fee">Taxa de entrega (R$)<input inputMode="decimal" value={fee} onChange={e => setFee(e.target.value)} placeholder="0,00" /></label>}{short.length > 0 && <p className="demo-note">Atenção: não há {short.join(' nem ').toLowerCase()} suficiente. Confira o estoque.</p>}<div className="modal-foot"><div><small>Total do pedido</small><strong><Valor v={cartTotal} /></strong></div><button className="primary-btn" disabled={busy || !cartItems.length} onClick={saveOrder}>{editing !== null ? 'Salvar alterações' : 'Registrar pedido'}</button></div><p className="notice"><AlertTriangle size={14} /> Os pedidos são salvos online. É preciso ter internet.</p></div></div>}
+    {modal && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setModal(false); }}><div className="modal"><div className="modal-head"><div><div className="eyebrow">OPERAÇÃO</div><h2>{editing !== null ? `Editar pedido #${orders.find(o => o.id === editing)?.number}` : 'Novo pedido'}</h2></div><button className="icon-btn" onClick={() => setModal(false)} aria-label="Fechar"><X /></button></div><label>Nome do cliente<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Ex.: Maria, mesa 2..." /></label><div className="segmented" role="group" aria-label="Modalidade">{['Retirada', 'Entrega', 'Consumo local'].map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>)}</div><label>WhatsApp do cliente (opcional)<input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(98) 90000-0000" /></label><label>Endereço ou observações<input value={note} onChange={e => setNote(e.target.value)} placeholder="Opcional" /></label><div className="modal-label">Itens do pedido</div><div className="product-picker">{available.map(p => <div className="pick-row" key={p.name}><div><b>{p.name}</b><small>{money(p.price)}</small></div><div className="qty"><button onClick={() => setCart(c => ({ ...c, [p.name]: Math.max(0, (c[p.name] || 0) - 1) }))}>−</button><b key={cart[p.name] || 0} className="pop">{cart[p.name] || 0}</b><button onClick={() => setCart(c => ({ ...c, [p.name]: (c[p.name] || 0) + 1 }))}>+</button></div></div>)}</div>{type === 'Entrega' && <label className="fee">Taxa de entrega (R$)<input inputMode="decimal" value={fee} onChange={e => setFee(e.target.value)} placeholder="0,00" /></label>}{short.length > 0 && <p className="demo-note">Atenção: não há {short.join(' nem ').toLowerCase()} suficiente. Confira o estoque.</p>}<div className="modal-foot"><div><small>Total do pedido</small><strong><Valor v={cartTotal} /></strong></div><button className="primary-btn" disabled={busy || !cartItems.length} onClick={saveOrder}>{editing !== null ? 'Salvar alterações' : 'Registrar pedido'}</button></div><p className="notice"><AlertTriangle size={14} /> Os pedidos são salvos online. É preciso ter internet.</p></div></div>}
 
     {payingOrder && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setPaying(null); }}><div className="modal"><div className="modal-head"><h2>Receber #{payingOrder.number}</h2><button className="icon-btn" onClick={() => setPaying(null)} aria-label="Fechar"><X /></button></div><p className="pay-total"><Valor v={payingOrder.total} /></p><div className="segmented" role="group" aria-label="Forma de pagamento">{PAYMENTS.map(f => <button key={f} aria-pressed={method === f} onClick={() => setMethod(f)}>{f}</button>)}</div>{method === 'Dinheiro' && <><label>Quanto o cliente deu? (opcional)<input inputMode="decimal" value={received} onChange={e => setReceived(e.target.value)} placeholder="Ex.: 100" /></label>{given > 0 && <p className={missing ? 'change missing' : 'change'}>{missing ? 'Faltam' : 'Troco'} <strong>{money(Math.abs(change))}</strong></p>}</>}<div className="modal-foot"><button className="primary-btn wide" disabled={busy || missing} onClick={confirmPayment}>Confirmar recebimento</button></div></div></div>}
 
@@ -254,5 +264,5 @@ function NavButton({ item, active, count, onClick }: { item: { name: Page; icon:
 function SummaryCard({ icon, label, value, helper, tone }: { icon: React.ReactNode; label: string; value: React.ReactNode; helper: string; tone: string }) { return <div className="summary-card"><div className={'summary-icon ' + tone}>{icon}</div><div className="summary-copy"><span>{label}</span><strong>{value}</strong><small>{helper}</small></div></div>; }
 function OrderList({ orders, onAdvance, onPay, onUndo, onEdit, onDelete }: { orders: Order[]; onAdvance: (id: string, status: OrderStatus) => void; onPay: (id: string) => void; onUndo: (order: Order) => void; onEdit: (order: Order) => void; onDelete: (id: string) => void }) {
   if (!orders.length) return <div className="empty-state vazio"><img src="/logo-cara-de-frango.webp" alt="" /><b>Nenhum pedido em aberto</b><span>Toque no botão + para registrar.</span></div>;
-  return <div className="orders-list">{orders.map(o => <article className={'order-card ' + o.status.toLowerCase()} key={o.id}><div className="order-main"><div className="order-id">#{o.number}</div><div className="order-details"><div className="order-customer-line"><b>{o.customer}</b><span className={'type-badge ' + (o.type === 'Entrega' ? 'delivery' : o.type === 'Retirada' ? 'pickup' : 'local')}>{o.type === 'Entrega' ? <Bike size={12} /> : <ShoppingBag size={12} />}{o.type}</span></div><span className="order-meta"><Clock3 size={14} /> {day(o.createdAt) === day(new Date().toISOString()) ? 'Hoje' : day(o.createdAt)}, {hour(o.createdAt)}</span></div></div><ol className="etapas">{(['Preparando', 'Pronto', 'Entregue'] as const).map((e, n) => <li key={e} className={n <= ['Preparando', 'Pronto', 'Entregue'].indexOf(o.status) ? 'feita' : ''}>{e}</li>)}</ol><ul className="order-items">{o.items.map(i => <li key={i.name}><b>{i.qty}×</b> {i.name}</li>)}</ul>{o.note && <p className="order-note">{o.note}</p>}{!!o.fee && <p className="order-meta">Inclui taxa de entrega de {money(o.fee)}</p>}<div className="order-total"><span>Total</span><strong><Valor v={o.total} /></strong></div><div className="order-bottom"><span className={'status-pill ' + o.status.toLowerCase()}>{o.status}{o.payment ? ` · Pago (${o.payment})` : ' · A receber'}</span><div className="order-actions">{o.status === 'Preparando' && <button className="advance-action" onClick={() => onAdvance(o.id, 'Pronto')}>Marcar pronto</button>}{o.status === 'Pronto' && o.payment && <button className="advance-action" onClick={() => onAdvance(o.id, 'Entregue')}>Entregar</button>}{!o.payment && <button className={o.status === 'Preparando' ? 'pay-action' : 'pay-action main'} onClick={() => onPay(o.id)}>Receber</button>}</div><div className="order-links">{o.payment ? <button onClick={() => onUndo(o)}>Desfazer recebimento</button> : <><button onClick={() => onEdit(o)}><Pencil size={14} />Editar</button><button className="delete-action" onClick={() => onDelete(o.id)}><Trash2 size={14} />Excluir</button></>}</div></div></article>)}</div>;
+  return <div className="orders-list">{orders.map(o => <article className={'order-card ' + o.status.toLowerCase()} key={o.id}><div className="order-main"><div className="order-id">#{o.number}</div><div className="order-details"><div className="order-customer-line"><b>{o.customer}</b><span className={'type-badge ' + (o.type === 'Entrega' ? 'delivery' : o.type === 'Retirada' ? 'pickup' : 'local')}>{o.type === 'Entrega' ? <Bike size={12} /> : <ShoppingBag size={12} />}{o.type}</span></div><span className="order-meta"><Clock3 size={14} /> {day(o.createdAt) === day(new Date().toISOString()) ? 'Hoje' : day(o.createdAt)}, {hour(o.createdAt)}</span></div></div><div className="extras"><button onClick={() => imprimirComanda(o)}>Imprimir comanda</button>{o.status === 'Pronto' && o.phone && <button className="zap" onClick={() => avisarPronto(o)}>Avisar no WhatsApp</button>}</div><ol className="etapas">{(['Preparando', 'Pronto', 'Entregue'] as const).map((e, n) => <li key={e} className={n <= ['Preparando', 'Pronto', 'Entregue'].indexOf(o.status) ? 'feita' : ''}>{e}</li>)}</ol><ul className="order-items">{o.items.map(i => <li key={i.name}><b>{i.qty}×</b> {i.name}</li>)}</ul>{o.note && <p className="order-note">{o.note}</p>}{!!o.fee && <p className="order-meta">Inclui taxa de entrega de {money(o.fee)}</p>}<div className="order-total"><span>Total</span><strong><Valor v={o.total} /></strong></div><div className="order-bottom"><span className={'status-pill ' + o.status.toLowerCase()}>{o.status}{o.payment ? ` · Pago (${o.payment})` : ' · A receber'}</span><div className="order-actions">{o.status === 'Preparando' && <button className="advance-action" onClick={() => onAdvance(o.id, 'Pronto')}>Marcar pronto</button>}{o.status === 'Pronto' && o.payment && <button className="advance-action" onClick={() => onAdvance(o.id, 'Entregue')}>Entregar</button>}{!o.payment && <button className={o.status === 'Preparando' ? 'pay-action' : 'pay-action main'} onClick={() => onPay(o.id)}>Receber</button>}</div><div className="order-links">{o.payment ? <button onClick={() => onUndo(o)}>Desfazer recebimento</button> : <><button onClick={() => onEdit(o)}><Pencil size={14} />Editar</button><button className="delete-action" onClick={() => onDelete(o.id)}><Trash2 size={14} />Excluir</button></>}</div></div></article>)}</div>;
 }

@@ -255,3 +255,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .mobile-nav-item{min-width:0;font-size:11px}
 #recibo{display:none}
 @media print{body>*:not(#recibo){display:none!important}#recibo{display:block;white-space:pre-wrap;font:16px/1.6 sans-serif;color:#000}}
+
+/* Comanda e aviso ao cliente */
+.extras{display:flex;gap:6px;margin-top:8px}
+.extras button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;color:var(--muted)}
+.extras .zap{background:var(--ok-soft);color:var(--ok);border:0}

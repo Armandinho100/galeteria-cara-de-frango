@@ -6,11 +6,11 @@ export const supabase = createClient(
   'sb_publishable_6LvZ0udaqDS62pJxWjEwkg_YW_vxMwV'
 );
 
-export const COLUMNS = 'id,numero,cliente,modalidade,observacao,itens,taxa,total,status,pagamento,pago_em,criado_em';
+export const COLUMNS = 'id,numero,cliente,modalidade,observacao,itens,taxa,total,status,pagamento,pago_em,criado_em,telefone';
 
 export const toOrder = (r: any) => ({
   id: r.id as string, number: Number(r.numero), customer: r.cliente as string, type: r.modalidade as string,
-  note: r.observacao as string, items: r.itens as { name: string; qty: number; price: number }[],
+  note: r.observacao as string, phone: (r.telefone ?? '') as string, items: r.itens as { name: string; qty: number; price: number }[],
   fee: Number(r.taxa), total: Number(r.total), status: r.status as 'Preparando' | 'Pronto' | 'Entregue',
   payment: (r.pagamento ?? undefined) as 'Dinheiro' | 'Pix' | 'Cartão' | undefined,
   paidAt: (r.pago_em ?? undefined) as string | undefined, createdAt: r.criado_em as string
