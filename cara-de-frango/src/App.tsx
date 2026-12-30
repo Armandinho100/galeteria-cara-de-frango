@@ -107,7 +107,7 @@ function Panel() {
     const key = dateKey(), [start] = range(key);
     Promise.all([
       supabase.from('equipe').select('*').maybeSingle(),
-      supabase.from('pedidos').select(COLUMNS).or(`pagamento.is.null,status.neq.Entregue,criado_em.gte.${start},pago_em.gte.${start}`).order('numero'),
+      supabase.from('pedidos').select(COLUMNS).or(`pagamento.is.null,status.neq.Entregue,criado_em.gte.${start},pago_em.gte.${start},caixa_dia.is.null`).order('numero'),
       supabase.from('estoque').select('*'),
       supabase.from('estoque_trava').select('aberto').maybeSingle(),
       supabase.from('fechamentos').select('*').eq('dia', key).maybeSingle()
@@ -143,7 +143,7 @@ function Panel() {
 
   const today = day(new Date().toISOString());
   const open = orders.filter(o => !o.payment || o.status !== 'Entregue');
-  const paidToday = orders.filter(o => o.paidAt && day(o.paidAt) === today);
+  const paidToday = orders.filter(o => o.payment && !o.closed); // caixa aberto
   const sum = (list: Order[]) => list.reduce((s, o) => s + o.total, 0);
   // Ao editar, o pedido mantém os preços antigos e os itens que foram ocultados depois.
   const previous = orders.find(o => o.id === editing)?.items ?? [];
@@ -189,17 +189,9 @@ function Panel() {
   };
   const undoPayment = (o: Order) => update(o.id, { pagamento: null, pago_em: null, status: o.status === 'Entregue' ? 'Pronto' : o.status }, 'Recebimento desfeito');
   const closeDay = async () => {
-    const by = (f: Payment) => sum(paidToday.filter(o => o.payment === f));
-    const items: Record<string, number> = {};
-    paidToday.forEach(o => o.items.forEach(i => { items[i.name] = (items[i.name] || 0) + i.qty; }));
-    const ok = await run(supabase.from('fechamentos').upsert({
-      dia: dateKey(), total: sum(paidToday), dinheiro: by('Dinheiro'), pix: by('Pix'), cartao: by('Cartão'),
-      taxas: paidToday.reduce((s, o) => s + o.fee, 0), quantidade_pedidos: paidToday.length,
-      itens: Object.entries(items).map(([name, qty]) => ({ name, qty })),
-      dinheiro_contado: counted.trim() ? toNumber(counted) : null, fechado_em: new Date().toISOString()
-    }), 'Dia fechado!');
-    if (ok) await run(supabase.rpc('fechar_estoque', { p_dia: dateKey() }), 'Dia fechado! Estoque zerado.');
+    if (await run(supabase.rpc('fechar_caixa', { p_contado: counted.trim() ? toNumber(counted) : null }), 'Caixa fechado! As vendas foram para o Histórico.')) setCounted('');
   };
+
 
   const openNew = () => { draft.current = crypto.randomUUID(); setEditing(null); setCustomer(''); setType('Retirada'); setNote(''); setPhone(''); setCart({}); setFee(loadFee()); setModal(true); };
   const openEdit = (order: Order) => {
@@ -244,7 +236,7 @@ function Panel() {
 
         {owner && page === 'Histórico' && <Historico version={version} />}
         {owner && page === 'Relatório' && <Relatorio version={version} />}
-        {owner && page === 'Ajustes' && <Ajustes produtos={menu} reload={reload} admin={admin} />}
+        {owner && page === 'Ajustes' && <Ajustes produtos={menu} reload={reload} admin={admin} estoque={stock} aberto={aberto} openStock={() => setStockOpen(true)} version={version} />}
       </div>
     </main>
 

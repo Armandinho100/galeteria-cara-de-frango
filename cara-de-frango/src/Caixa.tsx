@@ -17,7 +17,7 @@ export default function Caixa({ paid, pending, closing, today, counted, setCount
   const list = (filter === 'Todos' ? [...paid] : of(filter)).sort((a, b) => b.paidAt!.localeCompare(a.paidAt!));
 
   return <div className="caixa">
-    <div className="cx-total"><span>Total de hoje</span><strong><Valor v={sum(paid)} /></strong><small>{paid.length} pedido(s) pago(s)</small></div>
+    <div className="cx-total"><span>Caixa aberto</span><strong><Valor v={sum(paid)} /></strong><small>{paid.length} pedido(s) pago(s)</small></div>
 
     <div className="cx-formas">{METHODS.map(([m, Icon]) =>
       <button key={m} className={filter === m ? 'cx-forma on' : 'cx-forma'} aria-pressed={filter === m} onClick={() => setFilter(filter === m ? 'Todos' : m)}>
@@ -34,12 +34,12 @@ export default function Caixa({ paid, pending, closing, today, counted, setCount
 
     <section className="panel close-box">
       <h2><Lock size={18} /> Fechar o dia</h2>
-      {closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paid) && ' Houve mudanças depois: atualize o fechamento.'}
+      {closing && <p className="closed-note">Último fechamento de hoje às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{paid.length > 0 && ' Há vendas novas: feche de novo para somar.'}
       {closing.estoque && <><br />{Object.entries(closing.estoque as Record<string, { assado: number; sobra: number } | null>).map(([k, v]) => v && `${k}: tinha ${v.assado.toLocaleString('pt-BR')}, sobrou ${v.sobra.toLocaleString('pt-BR')}`).filter(Boolean).join(' · ')}</>}</p>}
       {closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}
       {pending && <p className="demo-note">Ainda há pedidos sem receber.</p>}
       <label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label>
-      <button className="primary-btn wide" disabled={busy} onClick={() => { if (!paid.length && !confirm) return setConfirm(true); setConfirm(false); closeDay(); }}>{confirm ? 'Sem vendas hoje. Fechar mesmo assim?' : closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button>
+      <button className="primary-btn wide" disabled={busy} onClick={() => { if (!confirm) return setConfirm(true); setConfirm(false); closeDay(); }}>{confirm ? `Confirmar: fechar ${money(sum(paid))}?` : 'Fechar o caixa'}</button>
     </section>
   </div>;
 }

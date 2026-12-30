@@ -360,3 +360,14 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .est-log{display:grid;gap:6px;margin:12px 0;font-size:13px}
 .est-log p{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:4px}
 .est-log small{color:var(--muted);white-space:nowrap}
+
+/* Controle de estoque em Ajustes */
+.ce-status{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border-radius:12px;background:#fff1c2;font-weight:800}
+.ce-status.travado{background:#111;color:#f7b500}
+.ce-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ce-grade div{display:grid;justify-items:center;gap:2px;text-align:center;padding:12px 4px;background:#fff;border:1px solid var(--line);border-top:5px solid #f7b500;border-radius:16px}
+.ce-grade span{font-size:12px;font-weight:800;text-transform:uppercase}
+.ce-grade b{font-size:32px;line-height:1.1}
+.ce-grade small,.ce-grade em{font-size:11px;color:var(--muted);font-style:normal}
+.est-escolha.falta button{border-color:#d61a12;border-style:dashed}
+.est-escolha small{grid-column:1/-1;color:#b3120b;font-weight:800}

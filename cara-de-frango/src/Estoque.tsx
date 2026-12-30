@@ -39,7 +39,8 @@ export default function EstoqueModal({ estoque, aberto, owner, close, done, relo
   const ready = filled.length > 0 && filled.every(r => r.valid && r.choice !== undefined);
 
   const save = async () => {
-    if ((!sent.current && !ready) || lock.current) return;
+    if (lock.current) return;
+    if (!sent.current && !ready) return setError(`Toque em "Somar" ou "Ficar só com" em: ${filled.filter(r => !r.valid || r.choice === undefined).map(r => r.k).join(', ')}.`);
     lock.current = true; setBusy(true); setError('');
     const p = sent.current ??= Object.fromEntries(filled.map(r => [r.k, { valor: r.n, somar: r.choice }]));
     const { error } = await supabase.rpc('lancar_estoque', { p_id: id.current, p });
@@ -70,13 +71,13 @@ export default function EstoqueModal({ estoque, aberto, owner, close, done, relo
       <header><b>{r.k}</b><span>{r.sobra > 0 ? `Sobrou ${amount(r.sobra)}` : ''}{r.sobra > 0 && r.q !== 0 ? ' · ' : ''}{r.sobra > 0 && r.q === 0 ? '' : `Tem agora ${amount(r.q)}`}</span></header>
       <div className="est-passo"><button disabled={failed} aria-label={`Menos ${r.k}`} onClick={() => step(r.k, -1)}><Minus /></button><input disabled={failed} inputMode="decimal" aria-label={`Quantidade de ${r.k}`} placeholder="Quantidade nova" value={values[r.k] ?? ''} onChange={e => setValues({ ...values, [r.k]: e.target.value })} /><button disabled={failed} aria-label={`Mais ${r.k}`} onClick={() => step(r.k, 1)}><Plus /></button></div>
       {r.filled && !r.valid && <p className="demo-note">Digite só números.</p>}
-      {r.filled && r.valid && r.base !== 0 && <div className="est-escolha">
+      {r.filled && r.valid && r.base !== 0 && <div className={r.choice === undefined ? 'est-escolha falta' : 'est-escolha'}>{r.choice === undefined && <small>Escolha uma opção para salvar:</small>}
         {[true, false].map(s => <button key={String(s)} disabled={failed} aria-pressed={r.choice === s} className={r.choice === s ? 'on' : ''} onClick={() => setSomar({ ...somar, [r.k]: s })}>{s ? `Somar com os ${amount(r.base)}` : `Ficar só com ${amount(r.n)}`}</button>)}
       </div>}
       {r.result !== null && <p className="est-final">Vai ficar: <b>{amount(r.result)}</b></p>}
     </div>)}
     {error && <p className="demo-note" role="alert">{error}</p>}
     {!!log.length && <div className="est-log"><b>Últimos lançamentos</b>{log.map(l => <p key={l.id}><span>{l.descricao}</span><small>{l.autor} · {new Date(l.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></p>)}</div>}
-    {aberto && <div className="modal-foot"><button className="primary-btn wide" disabled={(!failed && !ready) || busy} onClick={save}>{busy ? 'Salvando...' : failed ? 'Tentar de novo' : 'Salvar'}</button></div>}
+    {aberto && <div className="modal-foot"><button className="primary-btn wide" disabled={(!failed && !filled.length) || busy} onClick={save}>{busy ? 'Salvando...' : failed ? 'Tentar de novo' : 'Salvar'}</button></div>}
   </div></div>;
 }

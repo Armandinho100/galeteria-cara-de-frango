@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Download, Plus, UtensilsCrossed, Users, DatabaseBackup, ChevronDown } from 'lucide-react';
+import { Download, Plus, UtensilsCrossed, Users, DatabaseBackup, ChevronDown, Boxes } from 'lucide-react';
+import ControleEstoque from './ControleEstoque';
+import { Estoque } from './Estoque';
 import Equipe from './Equipe';
 import { supabase, fetchAll, dateKey, money } from './db';
 
@@ -7,7 +9,7 @@ export type Produto = { nome: string; preco: number; ativo: boolean };
 const KEY = 'cara-de-frango-backup';
 const toPrice = (t: string) => Number(t.replace(',', '.'));
 
-export default function Ajustes({ produtos, reload, admin }: { produtos: Produto[]; reload: () => void; admin: boolean }) {
+export default function Ajustes({ produtos, reload, admin, estoque, aberto, openStock, version }: { produtos: Produto[]; reload: () => void; admin: boolean; estoque: Estoque; aberto: boolean; openStock: () => void; version: number }) {
   const [open, setOpen] = useState('');
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [name, setName] = useState('');
@@ -51,6 +53,7 @@ export default function Ajustes({ produtos, reload, admin }: { produtos: Produto
 
   return <section className="panel caixa-extra">
     {msg && <p className="closed-note" role="status">{msg}</p>}
+    <Secao id="estoque" open={open} setOpen={setOpen} icon={<Boxes />} title="Controle de estoque" hint={aberto ? 'Liberado para lançar' : 'Travado até fechar o caixa'}><ControleEstoque estoque={estoque} aberto={aberto} openStock={openStock} version={version} /></Secao>
     <Secao id="cardapio" open={open} setOpen={setOpen} icon={<UtensilsCrossed />} title="Cardápio e preços" hint="Adicionar itens e mudar valores">
     {produtos.map(p => <div className={p.ativo ? 'item-row' : 'item-row off'} key={p.nome}>
       <span><b>{p.nome}</b><small>{money(p.preco)}{!p.ativo && ' · oculto'}</small></span>
