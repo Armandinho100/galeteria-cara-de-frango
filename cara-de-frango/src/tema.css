@@ -1,0 +1,43 @@
+/* Tema da marca. Para desfazer, tire o import deste arquivo em main.tsx. */
+:root{--bg:#fbf1dc;--card:#fff;--line:#f0ddb8;--text:#1c1a18;--muted:#5f5750;--brand:#b85400;--brand-soft:#fdead0;--ok:#1c1a18;--ok-soft:#ffe9a8;--laranja:#f28c00;--amarelo:#f7b500;--vermelho:#d61a12}
+body{background:var(--bg)}
+
+/* Topo */
+.topbar{background:linear-gradient(120deg,#b85400,#d96c00);border-bottom:4px solid var(--vermelho);color:#fff}
+.topbar .breadcrumb,.topbar .breadcrumb b,.topbar .today,.mobile-brand{color:#fff}
+.mobile-brand{align-items:center;gap:10px}
+.mobile-brand img{width:42px;height:42px;border-radius:50%;background:#000}
+.topbar .logout{background:#fff;color:var(--brand);border:0;box-shadow:0 3px 10px #5a250040}
+
+/* Painel principal */
+.orders-panel{background:#fff;border:1px solid #f28c0040;box-shadow:0 10px 28px #8a45001a}
+.search-box{background:var(--bg)}
+
+/* Galeto, peixe e farofa */
+.stock-strip{background:none;box-shadow:none;padding:0;gap:8px;color:var(--text);flex-wrap:wrap;align-items:stretch}
+.stock-strip span{flex:1 1 0;align-self:stretch;border-radius:16px;padding:12px 4px;font-weight:800;box-shadow:0 6px 16px #8a450024}
+.stock-strip span+span{border:0}
+.stock-strip span:nth-of-type(1){background:#ffc570}
+.stock-strip span:nth-of-type(2){background:#ffb3a1}
+.stock-strip span:nth-of-type(3){background:#ffd54a}
+.stock-strip b,.stock-strip small{color:var(--text)}
+.stock-strip .low,.stock-strip .low b{color:#8f0b06}
+.stock-strip>svg{align-self:center;color:var(--brand)}
+
+/* Tela vazia com o galo */
+.vazio{border-color:var(--laranja)}
+.vazio img{width:130px;height:130px;border:8px solid var(--amarelo);outline:8px solid var(--brand-soft);margin:8px}
+.primeiro{margin-top:8px;min-height:48px;padding:0 22px;border:0;border-radius:14px;background:var(--laranja);color:var(--text);font-weight:800;font-size:15px;box-shadow:0 8px 18px #b8540040}
+
+/* Botão + */
+.fab{background:var(--vermelho);box-shadow:0 10px 24px #a3160066}
+
+/* Menus */
+.side-nav.active{background:var(--brand-soft);color:var(--brand)}
+@media (max-width:700px){
+.page-heading h1{display:none}
+.mobile-nav{background:#fffaf0;border-top:3px solid var(--laranja);box-shadow:0 -8px 22px #8a45001f}
+.mobile-nav-item{color:#3d3935}
+.mobile-nav-item.active{color:var(--brand)}
+.deslize{background:var(--brand-soft)}
+}
