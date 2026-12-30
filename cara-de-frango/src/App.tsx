@@ -163,6 +163,16 @@ function Panel() {
   const filtered = open.filter(o => (o.customer + ' ' + o.number + ' ' + o.type).toLowerCase().includes(search.toLowerCase()));
   const update = (id: string, data: Record<string, unknown>, message: string) => run(supabase.from('pedidos').update(data).eq('id', id), message);
 
+  // Só grava se o pedido continua sem pagamento (outro aparelho pode ter recebido ou mudado).
+  const ifUnpaid = async (query: any, message: string) => {
+    setBusy(true);
+    const { data, error } = await query.is('pagamento', null).select('id');
+    setBusy(false);
+    notify(error ? 'Não salvou! Confira a internet e tente de novo.' : data.length ? message : 'Esse pedido mudou em outro aparelho. Confira a lista.');
+    reload();
+    return !error && data.length > 0;
+  };
+
   const advance = (id: string, status: OrderStatus) => update(id, { status }, status === 'Pronto' ? 'Pedido pronto!' : 'Pedido entregue').then(check);
   const openPay = (id: string) => { setPaying(id); setMethod('Dinheiro'); setReceived(''); };
   const payingOrder = orders.find(o => o.id === paying);
@@ -171,7 +181,7 @@ function Panel() {
   const missing = method === 'Dinheiro' && given > 0 && change < 0;
   const confirmPayment = () => {
     if (!payingOrder || missing) return;
-    update(payingOrder.id, { pagamento: method, pago_em: new Date().toISOString(), status: payingOrder.status === 'Pronto' ? 'Entregue' : payingOrder.status },
+    ifUnpaid(supabase.from('pedidos').update({ pagamento: method, pago_em: new Date().toISOString(), status: payingOrder.status === 'Pronto' ? 'Entregue' : payingOrder.status }).eq('id', payingOrder.id).eq('total', payingOrder.total),
       method === 'Dinheiro' && change > 0 ? `Troco: ${money(change)}` : `#${payingOrder.number} recebido no ${method}`).then(ok => { if (check(ok)) setPaying(null); });
   };
   const undoPayment = (o: Order) => update(o.id, { pagamento: null, pago_em: null, status: o.status === 'Entregue' ? 'Pronto' : o.status }, 'Recebimento desfeito');
@@ -197,11 +207,11 @@ function Panel() {
     if (!cartItems.length || saving.current) return;
     saving.current = true;
     const data = { cliente: customer.trim() || 'Cliente balcão', modalidade: type, observacao: note.trim(), telefone: phone.trim(), taxa: deliveryFee, itens: cartItems.map(p => ({ name: p.name, qty: p.qty, price: p.price })), total: cartTotal };
-    const ok = editing !== null ? await update(editing, data, 'Pedido atualizado') : (known.current?.add(draft.current), await run(supabase.from('pedidos').upsert({ ...data, id: draft.current }), 'Pedido registrado!'));
+    const ok = editing !== null ? await ifUnpaid(supabase.from('pedidos').update(data).eq('id', editing), 'Pedido atualizado') : (known.current?.add(draft.current), await run(supabase.from('pedidos').upsert({ ...data, id: draft.current }), 'Pedido registrado!'));
     saving.current = false;
     if (check(ok)) { setModal(false); setEditing(null); setPage('Pedidos'); }
   };
-  const confirmDelete = () => { if (deleting !== null) run(supabase.from('pedidos').delete().eq('id', deleting), 'Pedido excluído'); setDeleting(null); };
+  const confirmDelete = () => { if (deleting !== null) ifUnpaid(supabase.from('pedidos').delete().eq('id', deleting), 'Pedido excluído'); setDeleting(null); };
 
   return <div className="app-shell">
     <aside className="sidebar">
