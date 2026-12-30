@@ -29,6 +29,7 @@ export default function Historico({ version }: { version: number }) {
     <div className="section-heading"><h2>Pedidos por dia</h2><input type="date" className="date-input" value={date} max={dateKey()} onChange={e => setDate(e.target.value)} /></div>
     {closing && <p className="closed-note">
       Dia fechado: <b><Valor v={Number(closing.total)} /></b> · Dinheiro {money(Number(closing.dinheiro))} · Pix {money(Number(closing.pix))} · Cartão {money(Number(closing.cartao))}
+      {closing.estoque && <><br />{Object.entries(closing.estoque as Record<string, { assado: number; sobra: number } | null>).map(([k, v]) => v && `${k}: assou ${v.assado.toLocaleString('pt-BR')}, sobrou ${v.sobra.toLocaleString('pt-BR')}`).filter(Boolean).join(' · ')}</>}
       {closing.dinheiro_contado !== null && ` · Contado na gaveta ${money(Number(closing.dinheiro_contado))}`}
     </p>}
     {closing && <Compartilhar titulo={`Fechamento de ${date.split('-').reverse().join('/')}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}

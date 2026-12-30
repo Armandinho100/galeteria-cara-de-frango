@@ -326,3 +326,10 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .cx-item footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cx-item footer small{color:var(--muted)}
 .cx-item footer button{display:flex;align-items:center;gap:4px;min-height:40px;border:0;border-radius:10px;padding:0 12px;background:var(--bg);font-weight:700;color:var(--muted)}
+
+/* Quadro de assados: duas colunas alinhadas */
+.stock-strip{gap:0;padding:12px 8px}
+.stock-strip span{flex-direction:column;align-items:center;gap:2px;text-align:center;line-height:1.2;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.stock-strip span+span{border-left:1px solid #ffffff26}
+.stock-strip b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stock-strip>svg{flex:none;margin-left:8px;color:#f7b500}

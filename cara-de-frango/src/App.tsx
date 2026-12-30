@@ -26,6 +26,7 @@ type Stock = Partial<Record<StockType, number>>;
 // Uma banda conta como meio galeto ou meio peixe.
 const units = (items: { name: string; qty: number }[], kind: StockType) =>
   items.reduce((s, i) => s + (i.name.startsWith(kind) ? i.qty * (i.name.endsWith('banda') ? 0.5 : 1) : 0), 0);
+const tomorrowKey = () => { const d = new Date(); d.setDate(d.getDate() + 1); return dateKey(d); };
 const toNumber = (text: string) => Math.max(0, Number(text.replace(',', '.')) || 0);
 const amount = (v: number) => v.toLocaleString('pt-BR');
 function loadFee() {
@@ -81,6 +82,8 @@ function Panel() {
   const [tick, setTick] = useState(0);
   const [fee, setFee] = useState(loadFee);
   const [stock, setStock] = useState<Stock>({});
+  const [dayClosed, setDayClosed] = useState(false);
+  const [next, setNext] = useState<Stock>({});
   const [stockForm, setStockForm] = useState<Record<StockType, string> | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
   const [method, setMethod] = useState<Payment>('Dinheiro');
@@ -111,8 +114,9 @@ function Panel() {
       supabase.from('equipe').select('*').maybeSingle(),
       supabase.from('pedidos').select(COLUMNS).or(`pagamento.is.null,status.neq.Entregue,criado_em.gte.${start},pago_em.gte.${start}`).order('numero'),
       supabase.from('assados').select('*').eq('dia', key).maybeSingle(),
-      supabase.from('fechamentos').select('*').eq('dia', key).maybeSingle()
-    ]).then(([e, p, a, f]) => {
+      supabase.from('fechamentos').select('*').eq('dia', key).maybeSingle(),
+      supabase.from('assados').select('*').eq('dia', tomorrowKey()).maybeSingle()
+    ]).then(([e, p, a, f, t]) => {
       if (!active) return;
       if (e.error || p.error || a.error || f.error) return setSaveError('Sem conexão com o banco. Confira a internet.');
       setSaveError(e.data ? '' : 'Este login não está liberado para a loja.');
@@ -123,6 +127,8 @@ function Panel() {
       setOrders(p.data.map(toOrder));
       setStock({ Galeto: a.data?.galeto == null ? undefined : Number(a.data.galeto), Peixe: a.data?.peixe == null ? undefined : Number(a.data.peixe) });
       setClosing(f.data);
+      setDayClosed(!!a.data?.fechado);
+      setNext({ Galeto: t.data?.galeto == null ? undefined : Number(t.data.galeto), Peixe: t.data?.peixe == null ? undefined : Number(t.data.peixe) });
     });
     return () => { active = false; };
   }, [version, tick]);
@@ -161,6 +167,8 @@ function Panel() {
     const total = baked(kind);
     return total === undefined ? undefined : total - list.reduce((s, o) => s + units(o.items, kind), 0);
   };
+  // Depois de fechar o dia, o estoque zera e passa a valer para amanhã.
+  const shown = (kind: StockType) => dayClosed ? next[kind] ?? 0 : left(kind);
   const short = STOCK_TYPES.filter(k => {
     const rest = left(k, todayOrders.filter(o => o.id !== editing));
     return rest !== undefined && units(cartItems, k) > 0 && units(cartItems, k) > rest;
@@ -183,21 +191,25 @@ function Panel() {
   const undoPayment = (o: Order) => update(o.id, { pagamento: null, pago_em: null, status: o.status === 'Entregue' ? 'Pronto' : o.status }, 'Recebimento desfeito');
   const saveStock = async () => {
     if (!stockForm) return;
-    const value = (k: StockType) => stockForm[k].trim() ? toNumber(stockForm[k]) : null;
-    if (await run(supabase.from('assados').upsert({ dia: dateKey(), galeto: value('Galeto'), peixe: value('Peixe') }), 'Estoque atualizado')) setStockForm(null);
+    // Guarda o total assado: o que foi digitado mais o que já saiu hoje.
+    const value = (k: StockType) => stockForm[k].trim() ? toNumber(stockForm[k]) + (dayClosed ? 0 : todayOrders.reduce((s, o) => s + units(o.items, k), 0)) : null;
+    if (await run(supabase.from('assados').upsert({ dia: dayClosed ? tomorrowKey() : dateKey(), galeto: value('Galeto'), peixe: value('Peixe') }), 'Estoque atualizado')) setStockForm(null);
   };
-  const closeDay = () => {
+  const closeDay = async () => {
     const by = (f: Payment) => sum(paidToday.filter(o => o.payment === f));
     const items: Record<string, number> = {};
     paidToday.forEach(o => o.items.forEach(i => { items[i.name] = (items[i.name] || 0) + i.qty; }));
-    run(supabase.from('fechamentos').upsert({
+    const estoque = Object.fromEntries(STOCK_TYPES.map(k => [k, baked(k) === undefined ? null : { assado: baked(k), sobra: left(k) }]));
+    const ok = await run(supabase.from('fechamentos').upsert({
+      estoque,
       dia: dateKey(), total: sum(paidToday), dinheiro: by('Dinheiro'), pix: by('Pix'), cartao: by('Cartão'),
       taxas: paidToday.reduce((s, o) => s + o.fee, 0), quantidade_pedidos: paidToday.length,
       itens: Object.entries(items).map(([name, qty]) => ({ name, qty })),
       dinheiro_contado: counted.trim() ? toNumber(counted) : null, fechado_em: new Date().toISOString()
     }), 'Dia fechado!');
+    if (ok) await run(supabase.from('assados').upsert({ dia: dateKey(), fechado: true }), 'Dia fechado! Estoque zerado.');
   };
-  const openStock = () => setStockForm({ Galeto: String(baked('Galeto') ?? ''), Peixe: String(baked('Peixe') ?? '') });
+  const openStock = () => { const v = (k: StockType) => { const n = dayClosed ? next[k] : left(k); return n === undefined ? '' : amount(Math.max(0, n)); }; setStockForm({ Galeto: v('Galeto'), Peixe: v('Peixe') }); };
 
   const openNew = () => { draft.current = crypto.randomUUID(); setEditing(null); setCustomer(''); setType('Retirada'); setNote(''); setPhone(''); setCart({}); setFee(loadFee()); setModal(true); };
   const openEdit = (order: Order) => {
@@ -234,7 +246,7 @@ function Panel() {
 
         {saveError && <p className="demo-note">{saveError}</p>}
 
-        {page === 'Pedidos' && <button className="stock-strip" onClick={openStock}>{STOCK_TYPES.map(k => { const rest = left(k); return <span key={k} className={rest !== undefined && rest <= 3 ? 'low' : ''}><b>{rest === undefined ? '—' : amount(Math.abs(rest))}</b>{rest !== undefined && rest < 0 ? `${k} faltando` : `${k} restante`}</span>; })}<Pencil size={16} aria-label="Ajustar quantidade assada" /></button>}
+        {page === 'Pedidos' && <button className="stock-strip" onClick={openStock}>{STOCK_TYPES.map(k => { const rest = shown(k); return <span key={k} className={rest !== undefined && rest <= 3 ? 'low' : ''}><b>{rest === undefined ? '—' : amount(Math.abs(rest))}</b>{rest !== undefined && rest < 0 ? `${k} faltando` : dayClosed ? `${k} p/ amanhã` : `${k} restante`}</span>; })}<Pencil size={16} aria-label="Ajustar quantidade assada" /></button>}
 
         {page === 'Pedidos' && <section className="panel orders-panel"><div className="section-heading orders-heading"><div className="search-box"><Search size={17} /><input placeholder="Buscar pedido ou cliente" value={search} onChange={e => setSearch(e.target.value)} /></div></div><OrderList orders={filtered} onAdvance={advance} onPay={openPay} onUndo={undoPayment} onEdit={openEdit} onDelete={setDeleting} /></section>}
 
@@ -259,7 +271,7 @@ function Panel() {
 
     {payingOrder && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setPaying(null); }}><div className="modal"><div className="modal-head"><h2>Receber #{payingOrder.number}</h2><button className="icon-btn" onClick={() => setPaying(null)} aria-label="Fechar"><X /></button></div><p className="pay-total"><Valor v={payingOrder.total} /></p><div className="segmented" role="group" aria-label="Forma de pagamento">{PAYMENTS.map(f => <button key={f} aria-pressed={method === f} onClick={() => setMethod(f)}>{f}</button>)}</div>{method === 'Dinheiro' && <><label>Quanto o cliente deu? (opcional)<input inputMode="decimal" value={received} onChange={e => setReceived(e.target.value)} placeholder="Ex.: 100" /></label>{given > 0 && <p className={missing ? 'change missing' : 'change'}>{missing ? 'Faltam' : 'Troco'} <strong>{money(Math.abs(change))}</strong></p>}</>}<div className="modal-foot"><button className="primary-btn wide" disabled={busy || missing} onClick={confirmPayment}>Confirmar recebimento</button></div></div></div>}
 
-    {stockForm && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setStockForm(null); }}><div className="modal"><div className="modal-head"><h2>Assados hoje</h2><button className="icon-btn" onClick={() => setStockForm(null)} aria-label="Fechar"><X /></button></div><p className="hint">Informe o total do dia. Assou mais? Aumente o número.</p>{STOCK_TYPES.map(k => <label key={k}>{k}s inteiros<input inputMode="numeric" value={stockForm[k]} onChange={e => setStockForm({ ...stockForm, [k]: e.target.value })} placeholder="Ex.: 30" /></label>)}<div className="modal-foot"><button className="primary-btn wide" onClick={saveStock}>Salvar</button></div></div></div>}
+    {stockForm && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setStockForm(null); }}><div className="modal"><div className="modal-head"><h2>{dayClosed ? 'Assados de amanhã' : 'Assados hoje'}</h2><button className="icon-btn" onClick={() => setStockForm(null)} aria-label="Fechar"><X /></button></div><p className="hint">{dayClosed ? 'Informe o que vai assar amanhã.' : 'Informe quantos há disponíveis agora. Assou mais? Some e digite o novo número.'}</p>{STOCK_TYPES.map(k => <label key={k}>{k}s inteiros<input inputMode="decimal" value={stockForm[k]} onChange={e => setStockForm({ ...stockForm, [k]: e.target.value })} placeholder="Ex.: 30" /></label>)}<div className="modal-foot"><button className="primary-btn wide" onClick={saveStock}>Salvar</button></div></div></div>}
 
     {deleting !== null && <div className="overlay confirm-overlay" onMouseDown={e => { if (e.target === e.currentTarget) setDeleting(null); }}><div className="confirm-modal"><div className="delete-icon"><Trash2 size={22} /></div><h2>Excluir pedido #{orders.find(o => o.id === deleting)?.number}?</h2><p>Essa ação não pode ser desfeita. Deseja continuar?</p><div className="confirm-actions"><button className="secondary-btn" onClick={() => setDeleting(null)}>Cancelar</button><button className="danger-btn" onClick={confirmDelete}>Sim, excluir</button></div></div></div>}
   </div>;
