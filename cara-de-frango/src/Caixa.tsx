@@ -12,6 +12,7 @@ type Props = { paid: Order[]; pending: boolean; closing: any; today: string; cou
 
 export default function Caixa({ paid, pending, closing, today, counted, setCounted, busy, closeDay, undo }: Props) {
   const [filter, setFilter] = useState('Todos');
+  const [confirm, setConfirm] = useState(false);
   const of = (m: string) => paid.filter(o => o.payment === m);
   const list = (filter === 'Todos' ? [...paid] : of(filter)).sort((a, b) => b.paidAt!.localeCompare(a.paidAt!));
 
@@ -38,7 +39,7 @@ export default function Caixa({ paid, pending, closing, today, counted, setCount
       {closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}
       {pending && <p className="demo-note">Ainda há pedidos sem receber.</p>}
       <label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label>
-      <button className="primary-btn wide" disabled={busy || !paid.length} onClick={closeDay}>{closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button>
+      <button className="primary-btn wide" disabled={busy} onClick={() => { if (!paid.length && !confirm) return setConfirm(true); setConfirm(false); closeDay(); }}>{confirm ? 'Sem vendas hoje. Fechar mesmo assim?' : closing ? 'Atualizar fechamento' : 'Fechar o dia'}</button>
     </section>
   </div>;
 }

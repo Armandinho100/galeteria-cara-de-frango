@@ -348,3 +348,15 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .est-escolha button.on{border-color:#f7b500;background:#fff1c2;color:#111}
 .est-final{margin:0;text-align:right}
 .est-final b{font-size:22px}
+
+/* Estoque: passos, trava e histórico */
+.est-passo{display:grid;grid-template-columns:52px 1fr 52px;gap:8px}
+.est-passo input{text-align:center;font-size:22px;font-weight:800}
+.est-passo button{display:grid;place-items:center;border:0;border-radius:12px;background:#fff1c2;color:#111}
+.est-travado{display:grid;justify-items:center;gap:8px;text-align:center;padding:16px 0}
+.est-travado input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
+.est-travado button{display:flex;align-items:center;gap:6px;min-height:46px;padding:0 18px;border:0;border-radius:12px;background:#111;color:#f7b500;font-weight:800}
+.est-travado button:disabled{opacity:.4}
+.est-log{display:grid;gap:6px;margin:12px 0;font-size:13px}
+.est-log p{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.est-log small{color:var(--muted);white-space:nowrap}

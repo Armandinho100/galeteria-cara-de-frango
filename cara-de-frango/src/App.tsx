@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { beep, imprimirComanda, avisarPronto } from './extras';
 import {
-  ClipboardList, Wallet, Bike, Plus, Search, Clock3, X, AlertTriangle, Pencil, Trash2, ShoppingBag, LogOut, PiggyBank, BarChart3, Settings
+  ClipboardList, Wallet, Bike, Plus, Search, Clock3, X, AlertTriangle, Pencil, Trash2, ShoppingBag, LogOut, PiggyBank, Lock, BarChart3, Settings
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, COLUMNS, toOrder, Order, dateKey, range, money } from './db';
@@ -79,6 +79,7 @@ function Panel() {
   const [fee, setFee] = useState(loadFee);
   const [stock, setStock] = useState<Estoque>({});
   const [stockOpen, setStockOpen] = useState(false);
+  const [aberto, setAberto] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const [method, setMethod] = useState<Payment>('Dinheiro');
   const [received, setReceived] = useState('');
@@ -108,8 +109,10 @@ function Panel() {
       supabase.from('equipe').select('*').maybeSingle(),
       supabase.from('pedidos').select(COLUMNS).or(`pagamento.is.null,status.neq.Entregue,criado_em.gte.${start},pago_em.gte.${start}`).order('numero'),
       supabase.from('estoque').select('*'),
+      supabase.from('estoque_trava').select('aberto').maybeSingle(),
       supabase.from('fechamentos').select('*').eq('dia', key).maybeSingle()
-    ]).then(([e, p, a, f]) => {
+    ]).then(([e, p, a, t, f]) => {
+      setAberto(!!t.data?.aberto);
       if (!active) return;
       if (e.error || p.error || a.error || f.error) return setSaveError('Sem conexão com o banco. Confira a internet.');
       setSaveError(e.data ? '' : 'Este login não está liberado para a loja.');
@@ -233,7 +236,7 @@ function Panel() {
 
         {saveError && <p className="demo-note">{saveError}</p>}
 
-        {page === 'Pedidos' && <button className="stock-strip" onClick={() => setStockOpen(true)}>{ITEMS.map(k => { const e = stock[k], q = e?.q; return <span key={k} className={q != null && q < 0 ? 'low' : ''}><b>{q == null ? '—' : amount(Math.abs(q))}</b>{k}{q != null && q < 0 && <small>faltando</small>}{!!e?.sobra && <small>sobrou {amount(e.sobra)}</small>}</span>; })}<Pencil size={16} aria-label="Ajustar estoque" /></button>}
+        {page === 'Pedidos' && <button className="stock-strip" onClick={() => setStockOpen(true)}>{ITEMS.map(k => { const e = stock[k], q = e?.q; return <span key={k} className={q != null && q < 0 ? 'low' : ''}><b>{q == null ? '—' : amount(Math.abs(q))}</b>{k}{q != null && q < 0 && <small>faltando</small>}{!!e?.sobra && <small>sobrou {amount(e.sobra)}</small>}</span>; })}{aberto ? <Pencil size={16} aria-label="Adicionar estoque" /> : <Lock size={16} aria-label="Estoque travado" />}</button>}
 
         {page === 'Pedidos' && <section className="panel orders-panel"><div className="section-heading orders-heading"><div className="search-box"><Search size={17} /><input placeholder="Buscar pedido ou cliente" value={search} onChange={e => setSearch(e.target.value)} /></div></div><OrderList orders={filtered} onAdvance={advance} onPay={openPay} onUndo={undoPayment} onEdit={openEdit} onDelete={setDeleting} onNew={openNew} /></section>}
 
@@ -258,7 +261,7 @@ function Panel() {
 
     {payingOrder && <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setPaying(null); }}><div className="modal"><div className="modal-head"><h2>Receber #{payingOrder.number}</h2><button className="icon-btn" onClick={() => setPaying(null)} aria-label="Fechar"><X /></button></div><p className="pay-total"><Valor v={payingOrder.total} /></p><div className="segmented" role="group" aria-label="Forma de pagamento">{PAYMENTS.map(f => <button key={f} aria-pressed={method === f} onClick={() => setMethod(f)}>{f}</button>)}</div>{method === 'Dinheiro' && <><label>Quanto o cliente deu? (opcional)<input inputMode="decimal" value={received} onChange={e => setReceived(e.target.value)} placeholder="Ex.: 100" /></label>{given > 0 && <p className={missing ? 'change missing' : 'change'}>{missing ? 'Faltam' : 'Troco'} <strong>{money(Math.abs(change))}</strong></p>}</>}<div className="modal-foot"><button className="primary-btn wide" disabled={busy || missing} onClick={confirmPayment}>Confirmar recebimento</button></div></div></div>}
 
-    {stockOpen && <EstoqueModal estoque={stock} close={() => setStockOpen(false)} done={msg => { setStockOpen(false); notify(msg); reload(); }} />}
+    {stockOpen && <EstoqueModal estoque={stock} aberto={aberto} owner={owner} reload={reload} close={() => setStockOpen(false)} done={msg => { setStockOpen(false); notify(msg); reload(); }} />}
 
     {deleting !== null && <div className="overlay confirm-overlay" onMouseDown={e => { if (e.target === e.currentTarget) setDeleting(null); }}><div className="confirm-modal"><div className="delete-icon"><Trash2 size={22} /></div><h2>Excluir pedido #{orders.find(o => o.id === deleting)?.number}?</h2><p>Essa ação não pode ser desfeita. Deseja continuar?</p><div className="confirm-actions"><button className="secondary-btn" onClick={() => setDeleting(null)}>Cancelar</button><button className="danger-btn" onClick={confirmDelete}>Sim, excluir</button></div></div></div>}
   </div>;
