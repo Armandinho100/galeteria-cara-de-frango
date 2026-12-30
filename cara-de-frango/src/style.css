@@ -333,3 +333,18 @@ button:focus-visible,input:focus-visible{outline:3px solid #e08a2f;outline-offse
 .stock-strip span+span{border-left:1px solid #ffffff26}
 .stock-strip b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
 .stock-strip>svg{flex:none;margin-left:8px;color:#f7b500}
+
+/* Estoque: três colunas e lançamento */
+.stock-strip span{min-width:0;align-self:flex-start}
+.stock-strip small{display:block;text-transform:none;letter-spacing:0;font-size:11px;color:#b9b9c0}
+.resta{display:block;color:var(--ok);font-weight:700}
+.resta.falta{color:var(--danger)}
+.est-item{display:grid;gap:8px;border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.est-item header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.est-item header span{color:var(--muted);font-size:13px}
+.est-item input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
+.est-escolha{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.est-escolha button{min-height:46px;border:2px solid var(--line);border-radius:12px;background:#fff;font-weight:800;color:var(--text)}
+.est-escolha button.on{border-color:#f7b500;background:#fff1c2;color:#111}
+.est-final{margin:0;text-align:right}
+.est-final b{font-size:22px}

@@ -37,7 +37,7 @@ export default function Ajustes({ produtos, reload, admin }: { produtos: Produto
     setMsg('Gerando cópia...');
     try {
       const data: Record<string, unknown> = {};
-      for (const [table, key] of [['pedidos', 'numero'], ['assados', 'dia'], ['fechamentos', 'dia'], ['produtos', 'nome']])
+      for (const [table, key] of [['pedidos', 'numero'], ['assados', 'dia'], ['estoque', 'item'], ['fechamentos', 'dia'], ['produtos', 'nome']])
         data[table] = await fetchAll(() => supabase.from(table).select('*').order(key));
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

@@ -34,7 +34,7 @@ export default function Caixa({ paid, pending, closing, today, counted, setCount
     <section className="panel close-box">
       <h2><Lock size={18} /> Fechar o dia</h2>
       {closing && <p className="closed-note">Fechado às {hour(closing.fechado_em)} com {money(Number(closing.total))}.{Number(closing.total) !== sum(paid) && ' Houve mudanças depois: atualize o fechamento.'}
-      {closing.estoque && <><br />{Object.entries(closing.estoque as Record<string, { assado: number; sobra: number } | null>).map(([k, v]) => v && `${k}: assou ${v.assado.toLocaleString('pt-BR')}, sobrou ${v.sobra.toLocaleString('pt-BR')}`).filter(Boolean).join(' · ')}</>}</p>}
+      {closing.estoque && <><br />{Object.entries(closing.estoque as Record<string, { assado: number; sobra: number } | null>).map(([k, v]) => v && `${k}: tinha ${v.assado.toLocaleString('pt-BR')}, sobrou ${v.sobra.toLocaleString('pt-BR')}`).filter(Boolean).join(' · ')}</>}</p>}
       {closing && <Compartilhar titulo={`Fechamento de ${today}`} r={{ total: Number(closing.total), dinheiro: Number(closing.dinheiro), pix: Number(closing.pix), cartao: Number(closing.cartao), taxas: Number(closing.taxas), pedidos: closing.quantidade_pedidos, itens: closing.itens }} />}
       {pending && <p className="demo-note">Ainda há pedidos sem receber.</p>}
       <label>Dinheiro contado na gaveta (opcional)<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="0,00" /></label>
