@@ -1,0 +1,48 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;700&display=swap');
+
+/* Paleta: café, dourado, creme e vermelho da crista */
+.hist{--cafe:#2a1a12;--ouro:#d99a1e;--creme:#fffaf0;--borda:#eeddb9;--vinho:#a8170f;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;max-width:640px;padding-bottom:16px;font-family:'DM Sans',sans-serif;color:var(--cafe)}
+.hist h2,.hist .h-data b,.hist .h-total b,.hist .h-pedido strong{font-family:'Fraunces',serif}
+.hist h2{margin:8px 0 0;font-size:22px}
+
+.h-data{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:6px;background:var(--cafe);color:var(--creme);border-radius:22px;padding:12px 8px;border-bottom:4px solid var(--ouro)}
+.h-data>button{display:grid;place-items:center;height:48px;border:0;border-radius:14px;background:#ffffff14;color:var(--ouro)}
+.h-data>button:disabled{opacity:.25}
+.h-data label{position:relative;display:grid;justify-items:center;text-align:center;gap:2px}
+.h-data label>span{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--ouro)}
+.h-data b{font-size:20px}
+.h-data small{display:flex;align-items:center;gap:4px;font-size:11px;opacity:.65}
+.h-data input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+.h-data input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+
+.h-selo{justify-self:center;margin:0;padding:6px 16px;border-radius:20px;background:#f8e7bd;font-size:13px;font-weight:700}
+.h-selo.vazio{background:#f6e1de;color:var(--vinho)}
+.h-aviso,.h-nada{justify-self:center;color:#8a7665}
+
+.h-card{background:var(--creme);border:1px solid var(--borda);border-radius:18px;overflow:hidden;box-shadow:0 8px 20px #5a35101a}
+.h-total{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;background:linear-gradient(135deg,#f8e2a8,#f2cd72)}
+.h-total span{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+.h-total b{font-size:28px}
+.h-linha{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--borda)}
+.h-linha span{display:flex;align-items:center;gap:8px}
+.h-linha svg{color:var(--ouro)}
+.h-estoque{display:grid;grid-template-columns:1fr 70px 70px;padding:12px 16px;border-top:1px solid var(--borda);text-align:right}
+.h-estoque span:first-child{text-align:left}
+.h-estoque.titulo{border-top:0;background:var(--cafe);color:var(--creme);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.h-estoque .sobra{color:var(--vinho)}
+
+.h-pedido{background:#fff;border:1px solid var(--borda);border-radius:18px;padding:14px;display:grid;gap:10px}
+.h-pedido header{display:flex;align-items:center;gap:10px}
+.h-pedido header i{font-style:normal;font-weight:700;font-size:13px;background:var(--cafe);color:var(--ouro);border-radius:10px;padding:6px 8px}
+.h-pedido header div{flex:1;min-width:0;display:grid;overflow-wrap:anywhere}
+.h-pedido header small,.h-pedido footer small{color:#8a7665}
+.h-pedido strong{font-size:18px;white-space:nowrap}
+.h-pedido ul{list-style:none;margin:0;padding:8px 0;border-block:1px dashed var(--borda);display:grid;gap:4px}
+.h-pedido li span{display:inline-block;min-width:30px;font-weight:700;color:var(--vinho)}
+.h-pedido footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.h-pedido .chip{background:#f8e7bd;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700}
+.h-pedido .chip.falta{background:#f6e1de;color:var(--vinho)}
+.h-pedido footer small{flex-basis:100%;font-size:12px}
+
+/* O botão + não cobre o Histórico */
+body:has(.hist) .fab{display:none}
